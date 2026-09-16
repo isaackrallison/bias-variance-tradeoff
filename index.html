@@ -129,6 +129,23 @@
 
   /* ---------- plots ---------- */
   .plot-shell { padding: 14px 14px 8px; }
+  /* controls live inside the plot panel so they never scroll away from the picture */
+  .controls-inline {
+    margin: 10px -14px -8px;
+    padding: 15px 20px 17px;
+    border-top: 1px solid var(--rule);
+    background: var(--surface-2);
+    border-radius: 0 0 3px 3px;
+  }
+  .controls-inline .presets { gap: 7px; margin-bottom: 14px; }
+  .controls-inline .presets button { font-size: 11px; padding: 6px 10px; }
+  .controls-inline .sliders { grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 11px 22px; }
+  .controls-inline .ctl label { font-size: 11.5px; }
+  .controls-inline .ctl input[type="range"] { margin-top: 0; }
+  .striplabel {
+    font-family: var(--f-mono); font-size: 10.5px; font-weight: 600;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 9px;
+  }
   canvas { display: block; width: 100%; height: auto; max-width: 100%; touch-action: none; border-radius: 2px; }
   canvas#plot { cursor: crosshair; }
   .plot-foot {
@@ -333,34 +350,32 @@
           <button data-mode="dart" aria-pressed="false">dartboard</button>
           <button data-mode="ridge" aria-pressed="false">ridge regression fits</button>
         </div>
-        <canvas id="plot" width="1300" height="900" role="img"
+        <canvas id="plot" width="1300" height="720" role="img"
                 aria-label="Sampling distribution of an estimator, showing the true parameter, the mean of the estimates, the bias gap between them, and the spread."></canvas>
         <div class="plot-foot" id="plotfoot"></div>
-      </section>
 
-      <!-- ===================== CONTROLS ===================== -->
-      <section class="panel panel-pad">
-        <h2 class="sec" id="presetLabel">Where to stand</h2>
-        <div class="presets" id="presets"></div>
-
-        <h2 class="sec">Parameters</h2>
-        <div class="sliders" id="sliders">
-          <div class="ctl" data-for="dist dart"><label for="theta0">&theta;<sub>0</sub> &nbsp;prior mean (what you guess before data)</label><span class="val" id="theta0v">0.00</span>
-            <input type="range" id="theta0" min="-1.5" max="3" step="0.05" value="0"></div>
-          <div class="ctl hot" data-for="dist dart"><label for="kappa">&kappa;<sub>0</sub> &nbsp;prior strength (0 = plain MLE)</label><span class="val" id="kappav">2.00</span>
-            <input type="range" id="kappa" min="0" max="12" step="0.1" value="2"></div>
-          <div class="ctl" data-for="dist dart"><label for="N">N &nbsp;sample size per dataset</label><span class="val" id="Nv">5</span>
-            <input type="range" id="N" min="1" max="60" step="1" value="5"></div>
-          <div class="ctl" data-for="dist dart"><label for="sigma">&sigma; &nbsp;noise in the data</label><span class="val" id="sigmav">1.00</span>
-            <input type="range" id="sigma" min="0.2" max="2.5" step="0.05" value="1"></div>
-          <div class="ctl" data-for="dist dart"><label for="trials">datasets drawn (each one gives one &theta;&#770;)</label><span class="val" id="trialsv">400</span>
-            <input type="range" id="trials" min="20" max="2000" step="20" value="400"></div>
-          <div class="ctl hot" data-for="ridge"><label for="lam">ln &lambda; &nbsp;regularization strength</label><span class="val" id="lamv">&minus;2.0</span>
-            <input type="range" id="lam" min="-8" max="8" step="0.1" value="-2"></div>
-          <div class="ctl" data-for="ridge"><label for="rn">N &nbsp;points per dataset</label><span class="val" id="rnv">25</span>
-            <input type="range" id="rn" min="8" max="60" step="1" value="25"></div>
-          <div class="ctl" data-for="ridge"><label for="rnoise">&sigma; &nbsp;observation noise</label><span class="val" id="rnoisev">0.30</span>
-            <input type="range" id="rnoise" min="0.05" max="0.8" step="0.01" value="0.3"></div>
+        <div class="controls-inline">
+          <p class="striplabel">Where to stand</p>
+          <div class="presets" id="presets"></div>
+          <p class="striplabel">Parameters</p>
+          <div class="sliders" id="sliders">
+            <div class="ctl" data-for="dist dart"><label for="theta0">&theta;<sub>0</sub> &nbsp;prior mean</label><span class="val" id="theta0v">0.00</span>
+              <input type="range" id="theta0" min="-1.5" max="3" step="0.05" value="0"></div>
+            <div class="ctl hot" data-for="dist dart"><label for="kappa">&kappa;<sub>0</sub> &nbsp;prior strength</label><span class="val" id="kappav">2.00</span>
+              <input type="range" id="kappa" min="0" max="12" step="0.1" value="2"></div>
+            <div class="ctl" data-for="dist dart"><label for="N">N &nbsp;sample size</label><span class="val" id="Nv">5</span>
+              <input type="range" id="N" min="1" max="60" step="1" value="5"></div>
+            <div class="ctl" data-for="dist dart"><label for="sigma">&sigma; &nbsp;noise in the data</label><span class="val" id="sigmav">1.00</span>
+              <input type="range" id="sigma" min="0.2" max="2.5" step="0.05" value="1"></div>
+            <div class="ctl" data-for="dist dart"><label for="trials">datasets drawn</label><span class="val" id="trialsv">400</span>
+              <input type="range" id="trials" min="20" max="2000" step="20" value="400"></div>
+            <div class="ctl hot" data-for="ridge"><label for="lam">ln &lambda; &nbsp;regularization</label><span class="val" id="lamv">&minus;2.0</span>
+              <input type="range" id="lam" min="-8" max="8" step="0.1" value="-2"></div>
+            <div class="ctl" data-for="ridge"><label for="rn">N &nbsp;points per dataset</label><span class="val" id="rnv">25</span>
+              <input type="range" id="rn" min="8" max="60" step="1" value="25"></div>
+            <div class="ctl" data-for="ridge"><label for="rnoise">&sigma; &nbsp;observation noise</label><span class="val" id="rnoisev">0.30</span>
+              <input type="range" id="rnoise" min="0.05" max="0.8" step="0.01" value="0.3"></div>
+          </div>
         </div>
       </section>
 
@@ -410,7 +425,7 @@
           <button data-x="knob" aria-pressed="true">vs. the knob you are turning</button>
           <button data-x="N" aria-pressed="false">vs. sample size N</button>
         </div>
-        <canvas id="curve" width="1300" height="620" role="img"
+        <canvas id="curve" width="1300" height="520" role="img"
                 aria-label="Curves of squared bias, variance, and their sum, showing the U-shaped minimum of mean squared error."></canvas>
         <div class="plot-foot" id="curvefoot"></div>
       </section>
@@ -795,9 +810,9 @@ function caption(ctx, P, x, y, lines) {
 
 /* ---------------- mode 1: sampling distribution ---------------- */
 function drawDist() {
-  const P = palette(), W = 1300, H = 900;
+  const P = palette(), W = 1300, H = 720;
   frame(pctx, W, H);
-  const x0 = 82, x1 = 1264, yTop = 118, yBase = 754;
+  const x0 = 82, x1 = 1264, yTop = 104, yBase = 574;
   const w = wOf(S.N, S.kappa);
   const sdM = S.sigma / Math.sqrt(S.N), sdA = Math.max(w * sdM, 1e-6);
   const meanA = w * THETA_STAR + (1 - w) * S.theta0;
@@ -859,7 +874,7 @@ function drawDist() {
   pctx.fillText(" E[θ̂] ", sx(meanA) + (sx(THETA_STAR) > sx(meanA) ? -8 : 8), yTop - 22);
 
   /* bias bracket */
-  const yb = yTop + 42, bias = meanA - THETA_STAR;
+  const yb = yTop + 40, bias = meanA - THETA_STAR;
   pctx.strokeStyle = P.amber; pctx.fillStyle = P.amber; pctx.lineWidth = 2.6;
   if (Math.abs(sx(meanA) - sx(THETA_STAR)) > 16) {
     arrow(pctx, sx(THETA_STAR), yb, sx(meanA), yb, 12);
@@ -883,12 +898,12 @@ function drawDist() {
   pctx.fillStyle = P.dot; pctx.globalAlpha = 0.55;
   for (let i = 0; i < shown; i++) {
     const X = sx(est[i]); if (X < x0 || X > x1) continue;
-    pctx.beginPath(); pctx.arc(X, yBase + 16 + rr() * 26, 3.4, 0, 7); pctx.fill();
+    pctx.beginPath(); pctx.arc(X, yBase + 14 + rr() * 26, 3.4, 0, 7); pctx.fill();
   }
   pctx.globalAlpha = 1;
 
-  axisBottom(pctx, P, x0, x1, yBase + 54, lo, hi, "θ̂  —  the estimate one dataset hands you");
-  caption(pctx, P, x0, 26, [
+  axisBottom(pctx, P, x0, x1, yBase + 48, lo, hi, "θ̂  —  the estimate one dataset hands you");
+  caption(pctx, P, x0, 14, [
     "Sampling distribution of " + (S.kappa > 0 ? "the MAP estimate x̃" : "the MLE x̄"),
     "dashed grey = the plain MLE for comparison · each dot below the axis is one of " + est.length + " datasets"
   ]);
@@ -896,9 +911,9 @@ function drawDist() {
 
 /* ---------------- mode 2: dartboard ---------------- */
 function drawDart() {
-  const P = palette(), W = 1300, H = 900;
+  const P = palette(), W = 1300, H = 720;
   frame(pctx, W, H);
-  const cx = 650, cy = 486, half = 336;
+  const cx = 650, cy = 406, half = 262;
   const w = wOf(S.N, S.kappa);
   const sdM = S.sigma / Math.sqrt(S.N), sdA = Math.max(w * sdM, 1e-6);
   const meanA = w * THETA_STAR + (1 - w) * S.theta0, bias = meanA - THETA_STAR;
@@ -944,7 +959,7 @@ function drawDart() {
   pctx.fillStyle = P.teal; pctx.textAlign = "center";
   pctx.fillText("√V = " + fmt(sdA, 2), px(meanA), py(meanA) - sdA * sc - 18);
 
-  caption(pctx, P, 82, 26, [
+  caption(pctx, P, 82, 14, [
     "Two independent copies of the same estimator, plotted as (θ̂ₐ , θ̂ᵇ)",
     "bias moves the whole cluster off the bullseye · variance is how loosely the cluster is packed"
   ]);
@@ -956,10 +971,10 @@ function dashLine2(ctx, cx, cy, r) {
 
 /* ---------------- mode 3: ridge regression ---------------- */
 function drawRidge() {
-  const P = palette(), W = 1300, H = 900;
+  const P = palette(), W = 1300, H = 720;
   frame(pctx, W, H);
   const run = ridgeNow();
-  const yTop = 132, yBase = 754, lo = -1.75, hi = 1.75;
+  const yTop = 126, yBase = 574, lo = -1.75, hi = 1.75;
   const panels = [{ x0: 86, x1: 636 }, { x0: 714, x1: 1264 }];
   const sy = v => yBase - (v - lo) / (hi - lo) * (yBase - yTop);
 
@@ -997,7 +1012,7 @@ function drawRidge() {
     pctx.fillText(k === 0 ? "spread of the fits → variance" : "average vs. truth → bias", pn.x0, yTop - 18);
   });
   axisLeftSimple(P, 86, yTop, yBase, lo, hi);
-  caption(pctx, P, 86, 26, [
+  caption(pctx, P, 86, 14, [
     "Ridge regression, 25 Gaussian RBFs, ln λ = " + (S.lam < 0 ? "−" : "") + Math.abs(S.lam).toFixed(1),
     "green = the truth sin(2πx) · teal = individual fits · amber = their average · shaded = ±1 sd across datasets"
   ]);
@@ -1061,10 +1076,10 @@ function curveData() {
 }
 
 function drawCurve() {
-  const P = palette(), W = 1300, H = 620;
+  const P = palette(), W = 1300, H = 520;
   frame(cctx, W, H);
   const d = curveData();
-  const x0 = 100, x1 = 1262, yTop = 52, yBase = 498;
+  const x0 = 100, x1 = 1262, yTop = 48, yBase = 400;
   const lo = d.xs[0], hi = d.xs[d.xs.length - 1];
   const sx = v => x0 + (v - lo) / (hi - lo) * (x1 - x0);
 
@@ -1126,11 +1141,11 @@ function drawCurve() {
   axisBottom(cctx, P, x0, x1, yBase, lo, hi, d.xlabel, d.nt);
   cctx.textAlign = "left"; cctx.textBaseline = "top";
   cctx.font = `600 20px ${MONO}`; cctx.fillStyle = P.ink;
-  cctx.fillText("bias² + variance = MSE", x0, 14);
+  cctx.fillText("bias² + variance = MSE", x0, 12);
   cctx.font = `400 18px ${MONO}`; cctx.fillStyle = P.muted;
   const mnx = d.xs[mi];
   cctx.fillText("◇ lowest MSE at " + (S.mode === "ridge" && S.xaxis === "knob" ? "ln λ = " + sfmt(mnx) : (S.xaxis === "N" ? "N = " + mnx.toFixed(0) : "κ₀ = " + mnx.toFixed(1)))
-    + (d.refLabel ? "   ·   green band = you are beating the MLE" : ""), x0 + 300, 16);
+    + (d.refLabel ? "   ·   green band = you are beating the MLE" : ""), x0 + 300, 14);
 }
 
 /* ============================ readouts ============================ */
