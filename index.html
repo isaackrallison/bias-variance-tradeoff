@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading the Bias-Variance Tradeoff</title>
+<meta name="description" content="An interactive reading of §4.7.6 of Murphy's Probabilistic Machine Learning: bias, variance, and why MSE splits cleanly into the two.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap">
+<style>
+  :root {
+    --paper:      #eceff0;
+    --surface:    #f8fafa;
+    --surface-2:  #e2e7e8;
+    --ink:        #11181c;
+    --ink-soft:   #35444b;
+    --muted:      #5b6a70;
+    --rule:       #c8d1d3;
+    --rule-soft:  #d9e0e1;
+    --teal:       #0f6f6a;
+    --teal-deep:  #0d3552;
+    --amber:      #b2500a;
+    --amber-soft: #f0d9c2;
+    --violet:     #5f45a6;
+    --good:       #1d6b4a;
+    --bad:        #9b2f28;
+
+    --grid:  #b9c4c6;
+    --dot:   #7d9096;
+
+    --f-display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+    --f-body:    "Newsreader", Georgia, "Times New Roman", serif;
+    --f-mono:    "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:      #0d1418;
+      --surface:    #141d22;
+      --surface-2:  #1d282e;
+      --ink:        #e6eced;
+      --ink-soft:   #c3cfd2;
+      --muted:      #8ea0a5;
+      --rule:       #2b383e;
+      --rule-soft:  #223036;
+      --teal:       #5cc0b2;
+      --teal-deep:  #8fd8e6;
+      --amber:      #eb9a53;
+      --amber-soft: #4a2f18;
+      --violet:     #a893ea;
+      --good:       #62c493;
+      --bad:        #e58a80;
+      --grid:  #33454c;
+      --dot:   #63797f;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper:      #0d1418;
+    --surface:    #141d22;
+    --surface-2:  #1d282e;
+    --ink:        #e6eced;
+    --ink-soft:   #c3cfd2;
+    --muted:      #8ea0a5;
+    --rule:       #2b383e;
+    --rule-soft:  #223036;
+    --teal:       #5cc0b2;
+    --teal-deep:  #8fd8e6;
+    --amber:      #eb9a53;
+    --amber-soft: #4a2f18;
+    --violet:     #a893ea;
+    --good:       #62c493;
+    --bad:        #e58a80;
+    --grid:  #33454c;
+    --dot:   #63797f;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--f-body);
+    font-size: 17px;
+    line-height: 1.6;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1220px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 72px; }
+
+  /* ---------- header ---------- */
+  header.masthead { border-bottom: 1px solid var(--rule); padding-bottom: 26px; margin-bottom: 30px; }
+  .eyebrow {
+    font-family: var(--f-mono); font-size: 11.5px; font-weight: 500;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px;
+  }
+  h1 {
+    font-family: var(--f-display); font-weight: 700;
+    font-size: clamp(32px, 5.4vw, 52px); line-height: 1.02;
+    letter-spacing: -.02em; margin: 0 0 14px; text-wrap: balance;
+  }
+  .standfirst { margin: 0; max-width: 64ch; font-size: 18.5px; color: var(--ink-soft); }
+  .standfirst em { font-style: italic; }
+
+  /* ---------- layout ---------- */
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, .82fr);
+    gap: 34px; align-items: start;
+  }
+  @media (max-width: 960px) { .cols { grid-template-columns: 1fr; gap: 28px; } }
+
+  .stack { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  .rail { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  @media (max-width: 960px) { .rail { position: static; } }
+
+  /* ---------- panels ---------- */
+  .panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; }
+  .panel-pad { padding: 20px 22px 22px; }
+
+  h2.sec {
+    font-family: var(--f-mono); font-size: 11.5px; font-weight: 600;
+    letter-spacing: .13em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px;
+  }
+  h3 { font-family: var(--f-display); font-weight: 700; font-size: 19px; letter-spacing: -.01em; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  p:last-child { margin-bottom: 0; }
+
+  /* ---------- plots ---------- */
+  .plot-shell { padding: 14px 14px 8px; }
+  canvas { display: block; width: 100%; height: auto; max-width: 100%; touch-action: none; border-radius: 2px; }
+  canvas#plot { cursor: crosshair; }
+  .plot-foot {
+    display: flex; flex-wrap: wrap; gap: 6px 20px;
+    padding: 12px 8px 8px; border-top: 1px solid var(--rule-soft); margin-top: 10px;
+  }
+  .key {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--f-mono); font-size: 11px; letter-spacing: .03em; color: var(--muted);
+  }
+  .swatch { width: 15px; height: 3px; border-radius: 2px; flex: none; }
+  .swatch.dot { width: 8px; height: 8px; border-radius: 50%; }
+  .swatch.dash { background: none; border-top: 2px dashed var(--ink); height: 0; }
+
+  /* ---------- controls ---------- */
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .presets:last-child { margin-bottom: 0; }
+  button {
+    font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .05em;
+    color: var(--ink-soft); background: var(--surface-2);
+    border: 1px solid var(--rule); border-radius: 3px;
+    padding: 7px 12px; cursor: pointer;
+    transition: background .14s ease, color .14s ease, border-color .14s ease;
+  }
+  button:hover { border-color: var(--teal); color: var(--teal); }
+  button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: var(--surface); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+  .sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px 26px; }
+  .ctl { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 10px; }
+  .ctl label { font-family: var(--f-mono); font-size: 12px; color: var(--ink-soft); letter-spacing: .02em; }
+  .ctl .val { font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--teal); }
+  .ctl input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; accent-color: var(--teal); }
+  .ctl.hot label, .ctl.hot .val { color: var(--amber); }
+  .ctl.hot input[type="range"] { accent-color: var(--amber); }
+  .ctl[hidden] { display: none; }
+
+  /* ---------- numbers ---------- */
+  .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px 26px; }
+  .nblock { min-width: 0; }
+  .nlabel {
+    font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 7px;
+  }
+  .rows { font-family: var(--f-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .rows div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px dotted var(--rule-soft); }
+  .rows div:last-child { border-bottom: 0; }
+  .rows .k { color: var(--muted); }
+  .rows .v { color: var(--ink); }
+  .rows .v.hot { color: var(--amber); }
+  .rows .v.cool { color: var(--teal); }
+  .rows .v.tot { color: var(--violet); }
+
+  /* ---------- MSE stacked bar ---------- */
+  .barwrap { margin-top: 4px; }
+  .bar {
+    display: flex; height: 26px; width: 100%;
+    border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; background: var(--surface-2);
+  }
+  .bar .seg { height: 100%; transition: width .15s ease; }
+  .bar .seg.var  { background: var(--teal); }
+  .bar .seg.bias { background: var(--amber); }
+  .barscale {
+    display: flex; justify-content: space-between;
+    font-family: var(--f-mono); font-size: 10.5px; color: var(--muted); margin-top: 5px;
+  }
+  .barlegend { display: flex; gap: 18px; margin-top: 9px; flex-wrap: wrap; }
+
+  /* ---------- prose notes ---------- */
+  .note + .note { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--rule-soft); }
+  .note p { font-size: 16px; color: var(--ink-soft); }
+  .note .tag {
+    font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--teal); display: block; margin-bottom: 5px;
+  }
+  code, .m {
+    font-family: var(--f-mono); font-size: .88em; color: var(--ink);
+    background: var(--surface-2); padding: 1px 5px; border-radius: 2px;
+  }
+
+  /* ---------- math breakdown ---------- */
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .deriv-title { font-family: var(--f-display); font-weight: 700; font-size: 17px; margin: 0 0 4px; }
+  .deriv-sub { font-family: var(--f-mono); font-size: 11px; color: var(--muted); margin: 0 0 16px; letter-spacing: .04em; }
+  .steps { display: flex; flex-direction: column; gap: 0; }
+  .step {
+    display: block; width: 100%; text-align: left;
+    background: none; border: 0; border-left: 2px solid var(--rule-soft);
+    border-radius: 0; padding: 9px 0 9px 16px; cursor: pointer;
+    font-family: var(--f-mono); font-size: 14px; color: var(--muted);
+    letter-spacing: 0; line-height: 1.5;
+    transition: color .13s ease, border-color .13s ease;
+  }
+  .step:hover { color: var(--ink-soft); border-left-color: var(--teal); background: none; }
+  .step .eq { display: block; }
+  .step .eqno { font-size: 10.5px; color: var(--muted); float: right; padding-left: 12px; }
+  .step[aria-current="true"] { color: var(--ink); border-left-color: var(--amber); border-left-width: 2px; }
+  .step[aria-current="true"] .eq { font-weight: 500; }
+  .stepnote {
+    margin: 0 0 10px 16px; padding: 12px 14px;
+    border-left: 2px solid var(--amber); background: var(--surface-2);
+    font-size: 15.5px; color: var(--ink-soft); line-height: 1.55;
+  }
+  .stepnote strong { color: var(--ink); font-weight: 500; }
+  .stepnote .why { display: block; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--amber); margin-bottom: 6px; }
+  .deriv-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule-soft); }
+  .deriv-foot .pos { font-family: var(--f-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .deriv-foot .nav { display: flex; gap: 8px; }
+
+  /* ---------- glossary ---------- */
+  .gloss { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; align-items: baseline; }
+  .gloss dt { font-family: var(--f-mono); font-size: 13.5px; color: var(--teal); }
+  .gloss dd { margin: 0; font-size: 15.5px; color: var(--ink-soft); line-height: 1.45; }
+
+  /* ---------- quiz ---------- */
+  .quiz-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 14px 18px; border-bottom: 1px solid var(--rule); background: var(--surface-2);
+  }
+  .quiz-head .t { font-family: var(--f-display); font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+  .quiz-head .score { font-family: var(--f-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); letter-spacing: .05em; }
+  .quiz-head .right { display: flex; align-items: center; gap: 10px; flex: none; }
+
+  .switch {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .06em;
+    color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer;
+  }
+  .switch .track {
+    width: 26px; height: 14px; border-radius: 8px;
+    border: 1px solid var(--rule); background: var(--surface);
+    position: relative; flex: none; transition: background .15s ease, border-color .15s ease;
+  }
+  .switch .track::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 8px; height: 8px; border-radius: 50%; background: var(--muted);
+    transition: transform .15s ease, background .15s ease;
+  }
+  .switch[aria-pressed="true"] { color: var(--amber); }
+  .switch[aria-pressed="true"] .track { background: var(--amber-soft); border-color: var(--amber); }
+  .switch[aria-pressed="true"] .track::after { transform: translateX(12px); background: var(--amber); }
+  .switch:hover { color: var(--ink-soft); }
+  .switch[aria-pressed="true"]:hover { color: var(--amber); }
+
+  .scenario { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin: -4px 0 14px; }
+  .scenario .setup { font-family: var(--f-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); letter-spacing: .02em; }
+  .quiz-body { padding: 18px; }
+  .qmeta { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; }
+  .qtext { font-size: 16.5px; margin: 0 0 14px; }
+  .qtext .m { font-size: .85em; }
+  .opts { display: flex; flex-direction: column; gap: 7px; }
+  .opt {
+    display: flex; gap: 10px; align-items: flex-start; text-align: left;
+    font-family: var(--f-body); font-size: 15.5px; letter-spacing: 0; line-height: 1.45;
+    padding: 9px 12px; color: var(--ink-soft); background: transparent; border: 1px solid var(--rule);
+  }
+  .opt .mark { font-family: var(--f-mono); font-size: 11px; color: var(--muted); padding-top: 3px; flex: none; }
+  .opt:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); border-color: var(--teal); }
+  .opt:disabled { cursor: default; opacity: 1; }
+  .opt.correct { border-color: var(--good); color: var(--good); background: transparent; }
+  .opt.correct .mark { color: var(--good); }
+  .opt.wrong { border-color: var(--bad); color: var(--bad); }
+  .opt.wrong .mark { color: var(--bad); }
+  .explain {
+    margin-top: 14px; padding: 12px 14px;
+    border-left: 2px solid var(--amber); background: var(--surface-2);
+    font-size: 15.5px; color: var(--ink-soft);
+  }
+  .explain strong { color: var(--ink); font-weight: 500; }
+  .quiz-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+  .quiz-foot .hintline { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+
+  .try {
+    font-family: var(--f-mono); font-size: 11px; letter-spacing: .04em;
+    color: var(--amber); background: none; border: 0;
+    border-bottom: 1px dashed var(--amber); border-radius: 0;
+    padding: 0 0 1px; cursor: pointer;
+  }
+  .try:hover { color: var(--amber); border-bottom-style: solid; background: none; }
+
+  footer.colophon {
+    margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--rule);
+    font-family: var(--f-mono); font-size: 11px; letter-spacing: .04em; color: var(--muted);
+  }
+  footer.colophon a { color: var(--teal); }
+</style>
+
+<div class="wrap">
+  <header class="masthead">
+    <p class="eyebrow">Murphy · PML §4.7.6 · bias, variance, and MSE</p>
+    <h1>Reading the Bias&#8209;Variance Tradeoff</h1>
+    <p class="standfirst">An estimator is a recipe, and the data is random — so the answer it returns is random too. <strong>Bias</strong> is where that randomness is centred; <strong>variance</strong> is how wide it spreads. Equation 4.241 says your expected squared error is <em>exactly</em> those two things added together, which is why deliberately biasing an estimator can make it better. Everything below is that one sentence, made visible.</p>
+  </header>
+
+  <div class="cols">
+    <div class="stack">
+
+      <!-- ===================== MAIN PLOT ===================== -->
+      <section class="panel plot-shell" aria-label="Interactive sampling distribution">
+        <div class="presets" id="modes" style="padding:4px 4px 0">
+          <button data-mode="dist" aria-pressed="true">sampling distribution</button>
+          <button data-mode="dart" aria-pressed="false">dartboard</button>
+          <button data-mode="ridge" aria-pressed="false">ridge regression fits</button>
+        </div>
+        <canvas id="plot" width="1300" height="900" role="img"
+                aria-label="Sampling distribution of an estimator, showing the true parameter, the mean of the estimates, the bias gap between them, and the spread."></canvas>
+        <div class="plot-foot" id="plotfoot"></div>
+      </section>
+
+      <!-- ===================== CONTROLS ===================== -->
+      <section class="panel panel-pad">
+        <h2 class="sec" id="presetLabel">Where to stand</h2>
+        <div class="presets" id="presets"></div>
+
+        <h2 class="sec">Parameters</h2>
+        <div class="sliders" id="sliders">
+          <div class="ctl" data-for="dist dart"><label for="theta0">&theta;<sub>0</sub> &nbsp;prior mean (what you guess before data)</label><span class="val" id="theta0v">0.00</span>
+            <input type="range" id="theta0" min="-1.5" max="3" step="0.05" value="0"></div>
+          <div class="ctl hot" data-for="dist dart"><label for="kappa">&kappa;<sub>0</sub> &nbsp;prior strength (0 = plain MLE)</label><span class="val" id="kappav">2.00</span>
+            <input type="range" id="kappa" min="0" max="12" step="0.1" value="2"></div>
+          <div class="ctl" data-for="dist dart"><label for="N">N &nbsp;sample size per dataset</label><span class="val" id="Nv">5</span>
+            <input type="range" id="N" min="1" max="60" step="1" value="5"></div>
+          <div class="ctl" data-for="dist dart"><label for="sigma">&sigma; &nbsp;noise in the data</label><span class="val" id="sigmav">1.00</span>
+            <input type="range" id="sigma" min="0.2" max="2.5" step="0.05" value="1"></div>
+          <div class="ctl" data-for="dist dart"><label for="trials">datasets drawn (each one gives one &theta;&#770;)</label><span class="val" id="trialsv">400</span>
+            <input type="range" id="trials" min="20" max="2000" step="20" value="400"></div>
+          <div class="ctl hot" data-for="ridge"><label for="lam">ln &lambda; &nbsp;regularization strength</label><span class="val" id="lamv">&minus;2.0</span>
+            <input type="range" id="lam" min="-8" max="8" step="0.1" value="-2"></div>
+          <div class="ctl" data-for="ridge"><label for="rn">N &nbsp;points per dataset</label><span class="val" id="rnv">25</span>
+            <input type="range" id="rn" min="8" max="60" step="1" value="25"></div>
+          <div class="ctl" data-for="ridge"><label for="rnoise">&sigma; &nbsp;observation noise</label><span class="val" id="rnoisev">0.30</span>
+            <input type="range" id="rnoise" min="0.05" max="0.8" step="0.01" value="0.3"></div>
+        </div>
+      </section>
+
+      <!-- ===================== DECOMPOSITION ===================== -->
+      <section class="panel panel-pad">
+        <h2 class="sec">MSE = variance + bias<sup>2</sup>, right now</h2>
+        <div class="numbers">
+          <div class="nblock">
+            <div class="nlabel">This estimator</div>
+            <div class="rows">
+              <div><span class="k" id="lbl-bias">bias = E[&theta;&#770;] &minus; &theta;*</span><span class="v hot" id="v-bias">&minus;0.29</span></div>
+              <div><span class="k">bias&sup2;</span><span class="v hot" id="v-bias2">0.082</span></div>
+              <div><span class="k">variance V[&theta;&#770;]</span><span class="v cool" id="v-var">0.102</span></div>
+              <div><span class="k">MSE (their sum)</span><span class="v tot" id="v-mse">0.184</span></div>
+            </div>
+          </div>
+          <div class="nblock">
+            <div class="nlabel">The plain MLE, for comparison</div>
+            <div class="rows">
+              <div><span class="k">bias</span><span class="v" id="v-mbias">0.000</span></div>
+              <div><span class="k">variance</span><span class="v" id="v-mvar">0.200</span></div>
+              <div><span class="k">MSE</span><span class="v" id="v-mmse">0.200</span></div>
+              <div><span class="k">ratio MSE / MSE<sub>mle</sub></span><span class="v" id="v-ratio">0.92</span></div>
+            </div>
+          </div>
+          <div class="nblock">
+            <div class="nlabel">Where the error lives</div>
+            <div class="barwrap">
+              <div class="bar" id="bar">
+                <div class="seg var" id="segvar" style="width:55%"></div>
+                <div class="seg bias" id="segbias" style="width:45%"></div>
+              </div>
+              <div class="barscale"><span>0</span><span id="barmax">MSE<sub>mle</sub></span></div>
+              <div class="barlegend">
+                <span class="key"><span class="swatch" style="background:var(--teal)"></span>variance</span>
+                <span class="key"><span class="swatch" style="background:var(--amber)"></span>bias&sup2;</span>
+              </div>
+            </div>
+            <p style="font-size:14.5px;color:var(--muted);margin:12px 0 0" id="verdict"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TRADEOFF CURVE ===================== -->
+      <section class="panel plot-shell" aria-label="Bias squared, variance and MSE as a function of the knob">
+        <div class="presets" id="xaxis" style="padding:4px 4px 0">
+          <button data-x="knob" aria-pressed="true">vs. the knob you are turning</button>
+          <button data-x="N" aria-pressed="false">vs. sample size N</button>
+        </div>
+        <canvas id="curve" width="1300" height="620" role="img"
+                aria-label="Curves of squared bias, variance, and their sum, showing the U-shaped minimum of mean squared error."></canvas>
+        <div class="plot-foot" id="curvefoot"></div>
+      </section>
+
+      <!-- ===================== MATH BREAKDOWN ===================== -->
+      <section class="panel panel-pad">
+        <h2 class="sec">Breaking down the math, one line at a time</h2>
+        <div class="tabs" id="tabs">
+          <button data-deriv="mse" aria-pressed="true">MSE = V + bias&sup2;</button>
+          <button data-deriv="var" aria-pressed="false">why &sigma;&sup2;<sub>mle</sub> is too small</button>
+          <button data-deriv="map" aria-pressed="false">the shrinkage estimator</button>
+        </div>
+        <p class="deriv-title" id="dtitle"></p>
+        <p class="deriv-sub" id="dsub"></p>
+        <div class="steps" id="steps"></div>
+        <div class="deriv-foot">
+          <span class="pos" id="dpos">step 1 of 7</span>
+          <span class="nav">
+            <button id="dprev">&larr; prev</button>
+            <button id="dnext">next &rarr;</button>
+          </span>
+        </div>
+      </section>
+
+      <!-- ===================== NOTES ===================== -->
+      <section class="panel panel-pad">
+        <h2 class="sec">Five things to try</h2>
+
+        <div class="note">
+          <span class="tag">01 &middot; unbiased is not the same as good</span>
+          <p>Murphy's example: to estimate a Gaussian mean, the rule &ldquo;just report <span class="m">x&#8321;</span>&rdquo; is perfectly <em>unbiased</em> &mdash; over many datasets it centres on the truth. It is also terrible, because every individual answer is miles off. <button class="try" data-do="onepoint">Set N = 1 with &kappa;&#8320; = 0</button> to see exactly that estimator: the sampling distribution sits dead on &theta;*, and it is as wide as the noise itself. Bias tells you about the <em>average</em> answer; variance tells you about <em>your</em> answer.</p>
+        </div>
+
+        <div class="note">
+          <span class="tag">02 &middot; shrinking trades one for the other</span>
+          <p>The MAP estimate <span class="m">x&#771; = w&middot;x&#772; + (1&minus;w)&theta;&#8320;</span> with <span class="m">w = N/(N+&kappa;&#8320;)</span> drags the sample mean a fraction of the way toward your prior guess. <button class="try" data-do="sweep">Sweep &kappa;&#8320; from 0 upward</button> and watch the distribution narrow (variance falls as <span class="m">w&sup2;</span>) while its centre slides off the truth (bias grows as <span class="m">1&minus;w</span>). Because the bias enters <em>squared</em>, a little of it is nearly free &mdash; that is the whole trick.</p>
+        </div>
+
+        <div class="note">
+          <span class="tag">03 &middot; the U-shape is the tradeoff</span>
+          <p>In the lower plot, teal falls and amber rises; violet is their sum and it dips. Any setting where violet sits below the dashed line is a <em>biased estimator that beats the MLE</em>. <button class="try" data-do="best">Jump to the minimum</button>. Push &kappa;&#8320; past it and the wrong prior takes over &mdash; that is Murphy's &kappa;&#8320; = 3 curve in Figure 4.24(b), the one that hurts.</p>
+        </div>
+
+        <div class="note">
+          <span class="tag">04 &middot; a wrong prior is only wrong if it stays</span>
+          <p>The bias is <span class="m">(1&minus;w)(&theta;&#8320;&minus;&theta;*)</span>: it is proportional to how wrong your prior mean is. <button class="try" data-do="rightprior">Set &theta;&#8320; = 1 = &theta;*</button> and the bias vanishes at every &kappa;&#8320; &mdash; free variance reduction. Then switch the lower plot to <em>vs. sample size N</em>: as N grows, <span class="m">w &rarr; 1</span>, the prior is drowned out, and every curve converges on the MLE. Regularization is a small-sample insurance policy.</p>
+        </div>
+
+        <div class="note">
+          <span class="tag">05 &middot; the same story in function space</span>
+          <p>Switch the top plot to <em>ridge regression fits</em>. Each thin curve is a model fit to its own dataset. <button class="try" data-do="overreg">Strong regularization (ln &lambda; = 5)</button>: the fits are nearly identical to one another (low variance) but their average misses the green truth (high bias). <button class="try" data-do="underreg">Weak (ln &lambda; = &minus;5)</button>: every fit is wild (high variance) but the average lands on the truth (low bias). This is Figure 4.25, and &lambda; is doing exactly what &kappa;&#8320; does above.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== RAIL ===================== -->
+    <aside class="rail">
+      <section class="panel quiz">
+        <div class="quiz-head">
+          <span class="t">Check yourself</span>
+          <span class="right">
+            <button class="switch" id="sync" aria-pressed="true" title="When on, answering a question sets the plots to that question's scenario.">
+              <span class="track"></span>auto-set plot
+            </button>
+            <span class="score" id="score">0 / 0</span>
+          </span>
+        </div>
+        <div class="quiz-body">
+          <div class="qmeta" id="qmeta">Question 1 of 10</div>
+          <p class="qtext" id="qtext"></p>
+          <div class="scenario" id="scenario" hidden>
+            <button class="try" id="applyBtn"></button>
+            <span class="setup" id="setup"></span>
+          </div>
+          <div class="opts" id="opts"></div>
+          <div id="explain"></div>
+          <div class="quiz-foot">
+            <span class="hintline" id="hintline">pick an answer</span>
+            <button id="next" hidden>next &rarr;</button>
+            <button id="restart" hidden>start over</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel panel-pad">
+        <h2 class="sec">Every symbol, in words</h2>
+        <dl class="gloss">
+          <dt>&theta;*</dt><dd>The true value. Fixed, unknown, and <em>not</em> random.</dd>
+          <dt>D</dt><dd>One dataset, drawn from nature's distribution p(D|&theta;*). <strong>This</strong> is the random thing.</dd>
+          <dt>&theta;&#770;(&middot;)</dt><dd>The estimator &mdash; the recipe, before any data touches it.</dd>
+          <dt>&theta;&#770;(D)</dt><dd>The estimate &mdash; the number the recipe returns for one dataset.</dd>
+          <dt>E[&theta;&#770;]</dt><dd>Average estimate over <em>every dataset nature could have handed you</em>. Murphy writes this &theta;&#772; in eq. 4.238.</dd>
+          <dt>bias</dt><dd>E[&theta;&#770;] &minus; &theta;*. How far off the average answer is.</dd>
+          <dt>V[&theta;&#770;]</dt><dd>E[&theta;&#770;&sup2;] &minus; (E[&theta;&#770;])&sup2;. How far a typical answer falls from the average answer.</dd>
+          <dt>MSE</dt><dd>E[(&theta;&#770; &minus; &theta;*)&sup2;]. What you actually pay.</dd>
+          <dt>w</dt><dd>N/(N+&kappa;&#8320;) &isin; [0,1]. How much you trust the data over the prior.</dd>
+        </dl>
+      </section>
+
+      <section class="panel panel-pad">
+        <h2 class="sec">The sampling distribution</h2>
+        <p style="font-size:15.5px;color:var(--ink-soft);margin:0 0 12px">Frequentist statistics treats <em>the data</em> as random and the parameter as fixed. Run the recipe on every dataset nature could have produced and you get a whole distribution of answers &mdash; <span class="m">p*(&theta;&#770;(D))</span>, the sampling distribution. The histogram at the top of this page <em>is</em> that distribution, approximated by brute force.</p>
+        <p style="font-size:15.5px;color:var(--ink-soft);margin:0">Bias and variance are just two summary numbers about it: where it sits, and how wide it is.</p>
+      </section>
+
+      <section class="panel panel-pad">
+        <h2 class="sec">How low can variance go?</h2>
+        <p style="font-size:15.5px;color:var(--ink-soft);margin:0 0 12px">The <strong>Cram&eacute;r&ndash;Rao lower bound</strong> puts a floor under the variance of any <em>unbiased</em> estimator: <span class="m">V[&theta;&#770;] &ge; 1/(N&middot;I(&theta;*))</span>, where I is the Fisher information. The MLE reaches that floor asymptotically, so it is the best unbiased estimator you can have.</p>
+        <p style="font-size:15.5px;color:var(--ink-soft);margin:0">Note the fine print: <em>unbiased</em>. The bound says nothing about biased estimators, and §4.7.6 is the story of how stepping outside that class buys you a lower MSE.</p>
+      </section>
+
+      <section class="panel panel-pad">
+        <h2 class="sec">&sect;4.7.6.6 &mdash; the caveat</h2>
+        <p style="font-size:15.5px;color:var(--ink-soft);margin:0 0 12px">Under 0&ndash;1 loss the decomposition breaks. Bias and variance combine <em>multiplicatively</em>, not additively. If your estimate is already on the correct side of the decision boundary, cutting variance cuts the error rate &mdash; but if it is on the wrong side, <em>increasing</em> variance can pay, because some of the scatter lands you back on the right side.</p>
+        <p style="font-size:15.5px;color:var(--ink-soft);margin:0">So for classification, don't reason about bias and variance. Estimate the expected loss directly, with cross-validation (&sect;4.5.5).</p>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="colophon">
+    Built while reading Kevin P. Murphy, <em>Probabilistic Machine Learning: An Introduction</em>, &sect;4.7.6 &mdash; figures 4.24, 4.25, 4.26.
+    All bias and variance values are the exact closed forms; the dots and histograms are Monte&nbsp;Carlo from a seeded generator.
+  </footer>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ============================ small utilities ============================ */
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const fmt = (v, d = 3) => (Math.abs(v) < 5e-4 && v !== 0 ? "0.000" : v.toFixed(d));
+const sfmt = v => (v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+
+function css(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+function palette() {
+  return {
+    ink: css("--ink"), inkSoft: css("--ink-soft"), muted: css("--muted"),
+    rule: css("--rule"), ruleSoft: css("--rule-soft"), grid: css("--grid"),
+    teal: css("--teal"), tealDeep: css("--teal-deep"), amber: css("--amber"),
+    amberSoft: css("--amber-soft"), violet: css("--violet"), good: css("--good"),
+    bad: css("--bad"), surface: css("--surface"), surface2: css("--surface-2"),
+    dot: css("--dot"), paper: css("--paper")
+  };
+}
+const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+
+/* seeded RNG so the picture is stable while you drag a slider */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gaussStream(seed) {
+  const r = mulberry32(seed);
+  let spare = null;
+  return function () {
+    if (spare !== null) { const s = spare; spare = null; return s; }
+    let u, v, s;
+    do { u = 2 * r() - 1; v = 2 * r() - 1; s = u * u + v * v; } while (s === 0 || s >= 1);
+    const m = Math.sqrt(-2 * Math.log(s) / s);
+    spare = v * m;
+    return u * m;
+  };
+}
+const normPdf = (x, mu, sd) => Math.exp(-0.5 * ((x - mu) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI));
+
+function niceTicks(lo, hi, target) {
+  const span = hi - lo;
+  if (!(span > 0)) return [lo];
+  const raw = span / target;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const out = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) out.push(Math.abs(t) < step / 1e6 ? 0 : t);
+  return out;
+}
+function tickLabel(v) {
+  const s = Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(Math.abs(v) < 1 && v !== 0 ? 2 : 1);
+  return s.replace("-", "−");
+}
+function arrow(ctx, x1, y1, x2, y2, head = 11) {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - head * Math.cos(a - 0.42), y2 - head * Math.sin(a - 0.42));
+  ctx.lineTo(x2 - head * Math.cos(a + 0.42), y2 - head * Math.sin(a + 0.42));
+  ctx.closePath(); ctx.fill();
+}
+function dashLine(ctx, x1, y1, x2, y2, pat = [8, 7]) {
+  ctx.save(); ctx.setLineDash(pat);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.restore();
+}
+
+/* ============================ state ============================ */
+
+const THETA_STAR = 1;          /* Murphy's example: data ~ N(theta* = 1, sigma^2) */
+
+const S = {
+  mode: "dist",
+  xaxis: "knob",
+  theta0: 0, kappa: 2, N: 5, sigma: 1, trials: 400,
+  lam: -2, rn: 25, rnoise: 0.3
+};
+
+/* ---- closed forms for the shrinkage (MAP) estimator, eq. 4.243-4.245 ---- */
+const wOf   = (N, k) => N / (N + k);
+const biasOf = (N, k, th0) => (1 - wOf(N, k)) * (th0 - THETA_STAR);
+const varOf  = (N, k, sg) => { const w = wOf(N, k); return w * w * sg * sg / N; };
+const mseOf  = (N, k, th0, sg) => varOf(N, k, sg) + biasOf(N, k, th0) ** 2;
+
+/* ============================ Monte Carlo ============================ */
+/* xbar ~ N(theta*, sigma^2/N) exactly, so we draw the sample mean directly */
+
+let sim = { key: "", est: [], estB: [] };
+function simulate() {
+  const key = [S.N, S.sigma, S.kappa, S.theta0, S.trials].join("|");
+  if (sim.key === key) return sim;
+  const g = gaussStream(20260916);
+  const w = wOf(S.N, S.kappa), se = S.sigma / Math.sqrt(S.N);
+  const est = new Float64Array(S.trials), estB = new Float64Array(S.trials);
+  for (let i = 0; i < S.trials; i++) {
+    est[i]  = w * (THETA_STAR + se * g()) + (1 - w) * S.theta0;
+    estB[i] = w * (THETA_STAR + se * g()) + (1 - w) * S.theta0;
+  }
+  sim = { key, est, estB };
+  return sim;
+}
+
+/* ============================ ridge regression ============================ */
+
+const RIDGE = { M: 25, s: 0.1, L: 100, GRID: 120 };
+const truthF = x => Math.sin(2 * Math.PI * x);
+
+function basis(x) {
+  const p = new Float64Array(RIDGE.M + 1);
+  p[0] = 1;
+  for (let j = 0; j < RIDGE.M; j++) {
+    const c = j / (RIDGE.M - 1);
+    p[j + 1] = Math.exp(-((x - c) ** 2) / (2 * RIDGE.s * RIDGE.s));
+  }
+  return p;
+}
+const GRIDX = Array.from({ length: RIDGE.GRID }, (_, i) => i / (RIDGE.GRID - 1));
+const GRIDPHI = GRIDX.map(basis);
+const GRIDY = GRIDX.map(truthF);
+
+/* datasets: fixed given (N, sigma, L) */
+let dsCache = { key: "", sets: null };
+function datasets(n, noise, L) {
+  const key = [n, noise, L].join("|");
+  if (dsCache.key === key) return dsCache.sets;
+  const r = mulberry32(777), g = gaussStream(1313);
+  const sets = [];
+  for (let l = 0; l < L; l++) {
+    const xs = [], ys = [], phis = [];
+    for (let i = 0; i < n; i++) {
+      const x = r();
+      xs.push(x); ys.push(truthF(x) + noise * g()); phis.push(basis(x));
+    }
+    sets.push({ xs, ys, phis });
+  }
+  dsCache = { key, sets };
+  return sets;
+}
+
+/* solve (A + lambda I) w = b by Gaussian elimination with partial pivoting */
+function ridgeFit(set, lambda) {
+  const D = RIDGE.M + 1, n = set.xs.length;
+  const A = Array.from({ length: D }, () => new Float64Array(D + 1));
+  for (let i = 0; i < n; i++) {
+    const p = set.phis[i], y = set.ys[i];
+    for (let a = 0; a < D; a++) {
+      const pa = p[a];
+      if (pa === 0) continue;
+      for (let b = a; b < D; b++) A[a][b] += pa * p[b];
+      A[a][D] += pa * y;
+    }
+  }
+  for (let a = 0; a < D; a++) { for (let b = 0; b < a; b++) A[a][b] = A[b][a]; A[a][a] += lambda; }
+  for (let c = 0; c < D; c++) {
+    let piv = c;
+    for (let r2 = c + 1; r2 < D; r2++) if (Math.abs(A[r2][c]) > Math.abs(A[piv][c])) piv = r2;
+    if (piv !== c) { const t = A[c]; A[c] = A[piv]; A[piv] = t; }
+    const d = A[c][c] || 1e-12;
+    for (let b = c; b <= D; b++) A[c][b] /= d;
+    for (let r2 = 0; r2 < D; r2++) {
+      if (r2 === c) continue;
+      const f = A[r2][c];
+      if (f === 0) continue;
+      for (let b = c; b <= D; b++) A[r2][b] -= f * A[c][b];
+    }
+  }
+  const w = new Float64Array(D);
+  for (let a = 0; a < D; a++) w[a] = A[a][D];
+  return w;
+}
+function evalOnGrid(w) {
+  const out = new Float64Array(RIDGE.GRID);
+  for (let i = 0; i < RIDGE.GRID; i++) {
+    const p = GRIDPHI[i]; let s = 0;
+    for (let a = 0; a < p.length; a++) s += w[a] * p[a];
+    out[i] = s;
+  }
+  return out;
+}
+/* full decomposition over L datasets at one lambda */
+function ridgeRun(lnLam, n, noise, L) {
+  const sets = datasets(n, noise, L), lambda = Math.exp(lnLam);
+  const fits = sets.map(s => evalOnGrid(ridgeFit(s, lambda)));
+  const fbar = new Float64Array(RIDGE.GRID);
+  for (const f of fits) for (let i = 0; i < RIDGE.GRID; i++) fbar[i] += f[i] / L;
+  let bias2 = 0, vari = 0;
+  for (let i = 0; i < RIDGE.GRID; i++) {
+    bias2 += (fbar[i] - GRIDY[i]) ** 2 / RIDGE.GRID;
+    let v = 0;
+    for (const f of fits) v += (f[i] - fbar[i]) ** 2;
+    vari += v / L / RIDGE.GRID;
+  }
+  return { fits, fbar, bias2, vari, mse: bias2 + vari };
+}
+let ridgeCache = { key: "", run: null };
+function ridgeNow() {
+  const key = [S.lam.toFixed(2), S.rn, S.rnoise].join("|");
+  if (ridgeCache.key !== key) ridgeCache = { key, run: ridgeRun(S.lam, S.rn, S.rnoise, RIDGE.L) };
+  return ridgeCache.run;
+}
+
+/* ============================ plotting ============================ */
+
+const plot = $("plot"), pctx = plot.getContext("2d");
+const curve = $("curve"), cctx = curve.getContext("2d");
+
+function frame(ctx, W, H) { ctx.clearRect(0, 0, W, H); }
+
+function axisBottom(ctx, P, x0, x1, y, lo, hi, label, nt = 8) {
+  ctx.strokeStyle = P.rule; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+  const sx = v => x0 + (v - lo) / (hi - lo) * (x1 - x0);
+  ctx.fillStyle = P.muted; ctx.font = `400 19px ${MONO}`; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (const t of niceTicks(lo, hi, nt)) {
+    const X = sx(t);
+    ctx.strokeStyle = P.rule;
+    ctx.beginPath(); ctx.moveTo(X, y); ctx.lineTo(X, y + 7); ctx.stroke();
+    ctx.fillText(tickLabel(t), X, y + 14);
+  }
+  if (label) { ctx.font = `500 20px ${MONO}`; ctx.fillStyle = P.inkSoft; ctx.fillText(label, (x0 + x1) / 2, y + 52); }
+}
+function axisLeft(ctx, P, x, yTop, yBot, lo, hi, label, nt = 5) {
+  const sy = v => yBot - (v - lo) / (hi - lo) * (yBot - yTop);
+  ctx.fillStyle = P.muted; ctx.font = `400 18px ${MONO}`; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (const t of niceTicks(lo, hi, nt)) {
+    const Y = sy(t);
+    ctx.strokeStyle = P.ruleSoft; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, Y); ctx.lineTo(x + 9999, Y); ctx.stroke();
+    ctx.fillText(tickLabel(t), x - 12, Y);
+  }
+  if (label) {
+    ctx.save(); ctx.translate(x - 62, (yTop + yBot) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `500 19px ${MONO}`; ctx.fillStyle = P.inkSoft; ctx.fillText(label, 0, 0); ctx.restore();
+  }
+}
+function caption(ctx, P, x, y, lines) {
+  ctx.textAlign = "left"; ctx.textBaseline = "top";
+  lines.forEach((l, i) => {
+    ctx.font = i === 0 ? `600 21px ${MONO}` : `400 19px ${MONO}`;
+    ctx.fillStyle = i === 0 ? P.ink : P.muted;
+    ctx.fillText(l, x, y + i * 27);
+  });
+}
+
+/* ---------------- mode 1: sampling distribution ---------------- */
+function drawDist() {
+  const P = palette(), W = 1300, H = 900;
+  frame(pctx, W, H);
+  const x0 = 82, x1 = 1264, yTop = 118, yBase = 754;
+  const w = wOf(S.N, S.kappa);
+  const sdM = S.sigma / Math.sqrt(S.N), sdA = Math.max(w * sdM, 1e-6);
+  const meanA = w * THETA_STAR + (1 - w) * S.theta0;
+
+  let lo = Math.min(THETA_STAR - 3.6 * sdM, meanA - 3.8 * sdA, S.theta0 - 0.12);
+  let hi = Math.max(THETA_STAR + 3.6 * sdM, meanA + 3.8 * sdA, S.theta0 + 0.12);
+  const padD = (hi - lo) * 0.05; lo -= padD; hi += padD;
+  const sx = v => x0 + (v - lo) / (hi - lo) * (x1 - x0);
+
+  const peakA = normPdf(meanA, meanA, sdA), peakM = normPdf(0, 0, sdM);
+  const yMax = Math.min(peakA, peakM * 5.5) * 1.14;
+  const sy = d => yBase - clamp(d / yMax, 0, 1.06) * (yBase - yTop);
+
+  /* vertical grid */
+  pctx.strokeStyle = P.ruleSoft; pctx.lineWidth = 1;
+  for (const t of niceTicks(lo, hi, 8)) { const X = sx(t); pctx.beginPath(); pctx.moveTo(X, yTop - 14); pctx.lineTo(X, yBase); pctx.stroke(); }
+
+  /* histogram of the simulated estimates */
+  const { est } = simulate();
+  const NB = 54, bw = (hi - lo) / NB, counts = new Float64Array(NB);
+  for (let i = 0; i < est.length; i++) { const b = Math.floor((est[i] - lo) / bw); if (b >= 0 && b < NB) counts[b]++; }
+  pctx.fillStyle = P.teal; pctx.globalAlpha = 0.16;
+  for (let b = 0; b < NB; b++) {
+    if (!counts[b]) continue;
+    const d = counts[b] / (est.length * bw);
+    pctx.fillRect(sx(lo + b * bw), sy(d), (x1 - x0) / NB - 1, yBase - sy(d));
+  }
+  pctx.globalAlpha = 1;
+
+  /* exact densities */
+  const curvePts = (mu, sd) => {
+    const pts = [];
+    for (let i = 0; i <= 420; i++) { const v = lo + (hi - lo) * i / 420; pts.push([sx(v), sy(normPdf(v, mu, sd))]); }
+    return pts;
+  };
+  const stroke = (pts, color, lw, dash) => {
+    pctx.save(); if (dash) pctx.setLineDash(dash);
+    pctx.strokeStyle = color; pctx.lineWidth = lw; pctx.lineJoin = "round";
+    pctx.beginPath(); pts.forEach((p, i) => i ? pctx.lineTo(p[0], p[1]) : pctx.moveTo(p[0], p[1])); pctx.stroke(); pctx.restore();
+  };
+  const mlePts = curvePts(THETA_STAR, sdM), mapPts = curvePts(meanA, sdA);
+  stroke(mlePts, P.muted, 2.6, [10, 8]);
+  pctx.save(); pctx.globalAlpha = 0.10; pctx.fillStyle = P.teal;
+  pctx.beginPath(); pctx.moveTo(mapPts[0][0], yBase);
+  mapPts.forEach(p => pctx.lineTo(p[0], p[1]));
+  pctx.lineTo(mapPts[mapPts.length - 1][0], yBase); pctx.closePath(); pctx.fill(); pctx.restore();
+  stroke(mapPts, P.teal, 4.4);
+
+  /* truth and centre */
+  pctx.strokeStyle = P.ink; pctx.lineWidth = 2.4;
+  dashLine(pctx, sx(THETA_STAR), yTop - 14, sx(THETA_STAR), yBase, [9, 8]);
+  pctx.strokeStyle = P.amber; pctx.lineWidth = 3;
+  pctx.beginPath(); pctx.moveTo(sx(meanA), yTop - 14); pctx.lineTo(sx(meanA), yBase); pctx.stroke();
+
+  pctx.textBaseline = "bottom"; pctx.font = `600 20px ${MONO}`;
+  pctx.fillStyle = P.ink; pctx.textAlign = sx(THETA_STAR) > sx(meanA) ? "left" : "right";
+  pctx.fillText(" θ* = 1 ", sx(THETA_STAR) + (sx(THETA_STAR) > sx(meanA) ? 8 : -8), yTop - 22);
+  pctx.fillStyle = P.amber; pctx.textAlign = sx(THETA_STAR) > sx(meanA) ? "right" : "left";
+  pctx.fillText(" E[θ̂] ", sx(meanA) + (sx(THETA_STAR) > sx(meanA) ? -8 : 8), yTop - 22);
+
+  /* bias bracket */
+  const yb = yTop + 42, bias = meanA - THETA_STAR;
+  pctx.strokeStyle = P.amber; pctx.fillStyle = P.amber; pctx.lineWidth = 2.6;
+  if (Math.abs(sx(meanA) - sx(THETA_STAR)) > 16) {
+    arrow(pctx, sx(THETA_STAR), yb, sx(meanA), yb, 12);
+    pctx.textAlign = "center"; pctx.textBaseline = "bottom"; pctx.font = `600 20px ${MONO}`;
+    pctx.fillText("bias = " + sfmt(bias), (sx(THETA_STAR) + sx(meanA)) / 2, yb - 12);
+  } else {
+    pctx.textAlign = "center"; pctx.textBaseline = "bottom"; pctx.font = `600 20px ${MONO}`;
+    pctx.fillText("bias ≈ 0", sx(meanA), yb - 8);
+  }
+
+  /* one-sd bracket on the MAP curve */
+  const yS = sy(normPdf(meanA + sdA, meanA, sdA));
+  pctx.strokeStyle = P.teal; pctx.fillStyle = P.teal; pctx.lineWidth = 2.6;
+  arrow(pctx, sx(meanA), yS, sx(meanA + sdA), yS, 11);
+  arrow(pctx, sx(meanA), yS, sx(meanA - sdA), yS, 11);
+  pctx.textAlign = "center"; pctx.textBaseline = "top"; pctx.font = `600 19px ${MONO}`;
+  pctx.fillText("±1 sd = √V = " + fmt(sdA, 2), sx(meanA), yS + 10);
+
+  /* rug of individual estimates */
+  const rr = mulberry32(99), shown = Math.min(est.length, 220);
+  pctx.fillStyle = P.dot; pctx.globalAlpha = 0.55;
+  for (let i = 0; i < shown; i++) {
+    const X = sx(est[i]); if (X < x0 || X > x1) continue;
+    pctx.beginPath(); pctx.arc(X, yBase + 16 + rr() * 26, 3.4, 0, 7); pctx.fill();
+  }
+  pctx.globalAlpha = 1;
+
+  axisBottom(pctx, P, x0, x1, yBase + 54, lo, hi, "θ̂  —  the estimate one dataset hands you");
+  caption(pctx, P, x0, 26, [
+    "Sampling distribution of " + (S.kappa > 0 ? "the MAP estimate x̃" : "the MLE x̄"),
+    "dashed grey = the plain MLE for comparison · each dot below the axis is one of " + est.length + " datasets"
+  ]);
+}
+
+/* ---------------- mode 2: dartboard ---------------- */
+function drawDart() {
+  const P = palette(), W = 1300, H = 900;
+  frame(pctx, W, H);
+  const cx = 650, cy = 486, half = 336;
+  const w = wOf(S.N, S.kappa);
+  const sdM = S.sigma / Math.sqrt(S.N), sdA = Math.max(w * sdM, 1e-6);
+  const meanA = w * THETA_STAR + (1 - w) * S.theta0, bias = meanA - THETA_STAR;
+  const R = Math.max(3.3 * sdM, Math.abs(bias) * 1.7, 0.35);
+  const sc = half / R;
+  const px = v => cx + (v - THETA_STAR) * sc, py = v => cy - (v - THETA_STAR) * sc;
+
+  /* rings */
+  pctx.save(); pctx.lineWidth = 1.6;
+  for (let i = 4; i >= 1; i--) {
+    pctx.strokeStyle = P.ruleSoft; pctx.fillStyle = i % 2 ? P.surface : P.surface2;
+    pctx.globalAlpha = 0.55;
+    pctx.beginPath(); pctx.arc(cx, cy, half * i / 4, 0, 7); pctx.fill();
+    pctx.globalAlpha = 1; pctx.stroke();
+  }
+  pctx.restore();
+  pctx.strokeStyle = P.ink; pctx.lineWidth = 2;
+  pctx.beginPath(); pctx.moveTo(cx - 22, cy); pctx.lineTo(cx + 22, cy);
+  pctx.moveTo(cx, cy - 22); pctx.lineTo(cx, cy + 22); pctx.stroke();
+
+  /* darts */
+  const { est, estB } = simulate();
+  pctx.fillStyle = P.teal; pctx.globalAlpha = 0.5;
+  for (let i = 0; i < est.length; i++) {
+    const X = px(est[i]), Y = py(estB[i]);
+    if ((X - cx) ** 2 + (Y - cy) ** 2 > (half * 1.35) ** 2) continue;
+    pctx.beginPath(); pctx.arc(X, Y, 4.6, 0, 7); pctx.fill();
+  }
+  pctx.globalAlpha = 1;
+
+  /* spread circle + centroid */
+  pctx.strokeStyle = P.teal; pctx.lineWidth = 3;
+  dashLine2(pctx, px(meanA), py(meanA), sdA * sc);
+  pctx.strokeStyle = P.amber; pctx.fillStyle = P.amber; pctx.lineWidth = 3.4;
+  pctx.beginPath();
+  pctx.moveTo(px(meanA) - 18, py(meanA)); pctx.lineTo(px(meanA) + 18, py(meanA));
+  pctx.moveTo(px(meanA), py(meanA) - 18); pctx.lineTo(px(meanA), py(meanA) + 18); pctx.stroke();
+  if (Math.hypot(px(meanA) - cx, py(meanA) - cy) > 18) arrow(pctx, cx, cy, px(meanA), py(meanA), 13);
+
+  pctx.font = `600 20px ${MONO}`; pctx.textAlign = "left"; pctx.textBaseline = "middle";
+  pctx.fillStyle = P.amber; pctx.fillText("  E[θ̂] · bias = " + sfmt(bias), px(meanA) + 20, py(meanA) - 22);
+  pctx.fillStyle = P.ink; pctx.fillText("  θ* (bullseye)", cx + 24, cy + 24);
+  pctx.fillStyle = P.teal; pctx.textAlign = "center";
+  pctx.fillText("√V = " + fmt(sdA, 2), px(meanA), py(meanA) - sdA * sc - 18);
+
+  caption(pctx, P, 82, 26, [
+    "Two independent copies of the same estimator, plotted as (θ̂ₐ , θ̂ᵇ)",
+    "bias moves the whole cluster off the bullseye · variance is how loosely the cluster is packed"
+  ]);
+}
+function dashLine2(ctx, cx, cy, r) {
+  ctx.save(); ctx.setLineDash([10, 9]);
+  ctx.beginPath(); ctx.arc(cx, cy, Math.max(r, 2), 0, 7); ctx.stroke(); ctx.restore();
+}
+
+/* ---------------- mode 3: ridge regression ---------------- */
+function drawRidge() {
+  const P = palette(), W = 1300, H = 900;
+  frame(pctx, W, H);
+  const run = ridgeNow();
+  const yTop = 132, yBase = 754, lo = -1.75, hi = 1.75;
+  const panels = [{ x0: 86, x1: 636 }, { x0: 714, x1: 1264 }];
+  const sy = v => yBase - (v - lo) / (hi - lo) * (yBase - yTop);
+
+  panels.forEach((pn, k) => {
+    const sx = v => pn.x0 + v * (pn.x1 - pn.x0);
+    pctx.strokeStyle = P.ruleSoft; pctx.lineWidth = 1;
+    for (const t of [-1.5, -1, -0.5, 0, 0.5, 1, 1.5]) { pctx.beginPath(); pctx.moveTo(pn.x0, sy(t)); pctx.lineTo(pn.x1, sy(t)); pctx.stroke(); }
+
+    const path = (arr, color, lw, alpha) => {
+      pctx.save(); pctx.globalAlpha = alpha; pctx.strokeStyle = color; pctx.lineWidth = lw; pctx.lineJoin = "round";
+      pctx.beginPath();
+      for (let i = 0; i < RIDGE.GRID; i++) { const X = sx(GRIDX[i]), Y = sy(clamp(arr[i], lo, hi)); i ? pctx.lineTo(X, Y) : pctx.moveTo(X, Y); }
+      pctx.stroke(); pctx.restore();
+    };
+
+    if (k === 0) {
+      for (let l = 0; l < 20; l++) path(run.fits[l], P.teal, 2.2, 0.5);
+      path(GRIDY, P.good, 4.4, 1);
+    } else {
+      /* +/- 1 sd band around the average fit */
+      const sd = new Float64Array(RIDGE.GRID);
+      for (let i = 0; i < RIDGE.GRID; i++) {
+        let v = 0; for (const f of run.fits) v += (f[i] - run.fbar[i]) ** 2;
+        sd[i] = Math.sqrt(v / run.fits.length);
+      }
+      pctx.save(); pctx.globalAlpha = 0.18; pctx.fillStyle = P.teal; pctx.beginPath();
+      for (let i = 0; i < RIDGE.GRID; i++) { const X = sx(GRIDX[i]), Y = sy(clamp(run.fbar[i] + sd[i], lo, hi)); i ? pctx.lineTo(X, Y) : pctx.moveTo(X, Y); }
+      for (let i = RIDGE.GRID - 1; i >= 0; i--) pctx.lineTo(sx(GRIDX[i]), sy(clamp(run.fbar[i] - sd[i], lo, hi)));
+      pctx.closePath(); pctx.fill(); pctx.restore();
+      path(GRIDY, P.good, 4.4, 1);
+      path(run.fbar, P.amber, 4.4, 1);
+    }
+    axisBottom(pctx, P, pn.x0, pn.x1, yBase, 0, 1, k === 0 ? "x  ·  20 fits, one per dataset" : "x  ·  the average of all 100 fits", 5);
+    pctx.font = `600 21px ${MONO}`; pctx.textAlign = "left"; pctx.textBaseline = "bottom"; pctx.fillStyle = P.ink;
+    pctx.fillText(k === 0 ? "spread of the fits → variance" : "average vs. truth → bias", pn.x0, yTop - 18);
+  });
+  axisLeftSimple(P, 86, yTop, yBase, lo, hi);
+  caption(pctx, P, 86, 26, [
+    "Ridge regression, 25 Gaussian RBFs, ln λ = " + (S.lam < 0 ? "−" : "") + Math.abs(S.lam).toFixed(1),
+    "green = the truth sin(2πx) · teal = individual fits · amber = their average · shaded = ±1 sd across datasets"
+  ]);
+}
+function axisLeftSimple(P, x, yTop, yBase, lo, hi) {
+  const sy = v => yBase - (v - lo) / (hi - lo) * (yBase - yTop);
+  pctx.fillStyle = P.muted; pctx.font = `400 18px ${MONO}`; pctx.textAlign = "right"; pctx.textBaseline = "middle";
+  for (const t of [-1.5, -1, -0.5, 0, 0.5, 1, 1.5]) pctx.fillText(tickLabel(t), x - 12, sy(t));
+}
+
+/* ---------------- the tradeoff curve ---------------- */
+
+const sweepCache = {};
+function ridgeSweep(kind) {
+  const key = kind === "lam" ? "lam|" + S.rn + "|" + S.rnoise : "n|" + S.lam.toFixed(2) + "|" + S.rnoise;
+  if (sweepCache[key]) return sweepCache[key];
+  const xs = [], b2 = [], vr = [], ms = [];
+  if (kind === "lam") {
+    for (let t = -8; t <= 8.001; t += 0.8) {
+      const r = ridgeRun(t, S.rn, S.rnoise, 40);
+      xs.push(t); b2.push(r.bias2); vr.push(r.vari); ms.push(r.mse);
+    }
+  } else {
+    for (let n = 8; n <= 60; n += 4) {
+      const r = ridgeRun(S.lam, n, S.rnoise, 30);
+      xs.push(n); b2.push(r.bias2); vr.push(r.vari); ms.push(r.mse);
+    }
+  }
+  return (sweepCache[key] = { xs, b2, vr, ms });
+}
+
+function curveData() {
+  if (S.mode === "ridge") {
+    if (S.xaxis === "knob") {
+      const d = ridgeSweep("lam");
+      return { xs: d.xs, b2: d.b2, vr: d.vr, ms: d.ms, cur: S.lam, xlabel: "ln λ  —  regularization strength",
+               ref: d.ms[0], refIsLine: true, refLabel: "essentially unregularized", nt: 8 };
+    }
+    const d = ridgeSweep("n");
+    return { xs: d.xs, b2: d.b2, vr: d.vr, ms: d.ms, cur: S.rn, xlabel: "N  —  points per dataset",
+             ref: null, nt: 7 };
+  }
+  if (S.xaxis === "knob") {
+    const xs = [], b2 = [], vr = [], ms = [];
+    for (let k = 0; k <= 12.001; k += 0.08) {
+      xs.push(k);
+      const b = biasOf(S.N, k, S.theta0), v = varOf(S.N, k, S.sigma);
+      b2.push(b * b); vr.push(v); ms.push(v + b * b);
+    }
+    return { xs, b2, vr, ms, cur: S.kappa, xlabel: "κ₀  —  prior strength",
+             ref: S.sigma * S.sigma / S.N, refIsLine: true, refLabel: "MSE of the MLE = σ²/N", nt: 8 };
+  }
+  const xs = [], b2 = [], vr = [], ms = [], rf = [];
+  for (let n = 1; n <= 60; n++) {
+    xs.push(n);
+    const b = biasOf(n, S.kappa, S.theta0), v = varOf(n, S.kappa, S.sigma);
+    b2.push(b * b); vr.push(v); ms.push(v + b * b); rf.push(S.sigma * S.sigma / n);
+  }
+  return { xs, b2, vr, ms, cur: S.N, xlabel: "N  —  sample size", refSeries: rf,
+           refLabel: "MSE of the MLE = σ²/N", nt: 7 };
+}
+
+function drawCurve() {
+  const P = palette(), W = 1300, H = 620;
+  frame(cctx, W, H);
+  const d = curveData();
+  const x0 = 100, x1 = 1262, yTop = 52, yBase = 498;
+  const lo = d.xs[0], hi = d.xs[d.xs.length - 1];
+  const sx = v => x0 + (v - lo) / (hi - lo) * (x1 - x0);
+
+  const refAt = i => d.refSeries ? d.refSeries[i] : (d.ref != null ? d.ref : null);
+  /* the sigma^2/N reference blows up at N=1; scale to the MSE curve and let it clip */
+  let top = d.ref != null ? d.ref : 0;
+  for (let i = 0; i < d.xs.length; i++) top = Math.max(top, d.ms[i]);
+  const base = d.ref != null ? d.ref : top;
+  const yMax = Math.max(Math.min(top, base * 2.6) * 1.1, 1e-9);
+  const sy = v => yBase - clamp(v / yMax, 0, 1.03) * (yBase - yTop);
+
+  axisLeft(cctx, P, x0, yTop, yBase, 0, yMax, "error", 5);
+  cctx.save(); cctx.beginPath(); cctx.rect(x0, yTop - 6, x1 - x0, yBase - yTop + 6); cctx.clip();
+
+  /* "you beat the MLE here" band */
+  if (d.ref != null || d.refSeries) {
+    cctx.globalAlpha = 0.14; cctx.fillStyle = P.good;
+    for (let i = 0; i < d.xs.length - 1; i++) {
+      const r0 = refAt(i), r1 = refAt(i + 1);
+      if (d.ms[i] < r0 && d.ms[i + 1] < r1) {
+        cctx.beginPath();
+        cctx.moveTo(sx(d.xs[i]), sy(d.ms[i])); cctx.lineTo(sx(d.xs[i + 1]), sy(d.ms[i + 1]));
+        cctx.lineTo(sx(d.xs[i + 1]), sy(r1)); cctx.lineTo(sx(d.xs[i]), sy(r0));
+        cctx.closePath(); cctx.fill();
+      }
+    }
+    cctx.globalAlpha = 1;
+  }
+
+  const line = (arr, color, lw, dash) => {
+    cctx.save(); if (dash) cctx.setLineDash(dash);
+    cctx.strokeStyle = color; cctx.lineWidth = lw; cctx.lineJoin = "round"; cctx.beginPath();
+    for (let i = 0; i < d.xs.length; i++) { const X = sx(d.xs[i]), Y = sy(arr[i]); i ? cctx.lineTo(X, Y) : cctx.moveTo(X, Y); }
+    cctx.stroke(); cctx.restore();
+  };
+  if (d.refSeries) line(d.refSeries, P.ink, 2.4, [9, 8]);
+  else if (d.ref != null) { cctx.strokeStyle = P.ink; cctx.lineWidth = 2.4; dashLine(cctx, x0, sy(d.ref), x1, sy(d.ref), [9, 8]); }
+  line(d.vr, P.teal, 3.6);
+  line(d.b2, P.amber, 3.6);
+  line(d.ms, P.violet, 4.6);
+
+  /* minimum */
+  let mi = 0; for (let i = 1; i < d.ms.length; i++) if (d.ms[i] < d.ms[mi]) mi = i;
+  cctx.fillStyle = P.violet; cctx.strokeStyle = P.surface; cctx.lineWidth = 2.5;
+  cctx.save(); cctx.translate(sx(d.xs[mi]), sy(d.ms[mi])); cctx.rotate(Math.PI / 4);
+  cctx.fillRect(-9, -9, 18, 18); cctx.strokeRect(-9, -9, 18, 18); cctx.restore();
+
+  /* current position */
+  cctx.strokeStyle = P.muted; cctx.lineWidth = 1.6;
+  dashLine(cctx, sx(d.cur), yTop - 6, sx(d.cur), yBase, [4, 6]);
+  const f = clamp((d.cur - lo) / (hi - lo), 0, 1) * (d.xs.length - 1);
+  const i0 = Math.floor(f), i1 = Math.min(i0 + 1, d.ms.length - 1);
+  const msCur = d.ms[i0] + (f - i0) * (d.ms[i1] - d.ms[i0]);
+  cctx.fillStyle = P.violet; cctx.beginPath(); cctx.arc(sx(d.cur), sy(msCur), 8, 0, 7); cctx.fill();
+  cctx.strokeStyle = P.surface; cctx.lineWidth = 2.5; cctx.stroke();
+  cctx.restore();
+
+  renderCurveFoot(d.refLabel);
+  axisBottom(cctx, P, x0, x1, yBase, lo, hi, d.xlabel, d.nt);
+  cctx.textAlign = "left"; cctx.textBaseline = "top";
+  cctx.font = `600 20px ${MONO}`; cctx.fillStyle = P.ink;
+  cctx.fillText("bias² + variance = MSE", x0, 14);
+  cctx.font = `400 18px ${MONO}`; cctx.fillStyle = P.muted;
+  const mnx = d.xs[mi];
+  cctx.fillText("◇ lowest MSE at " + (S.mode === "ridge" && S.xaxis === "knob" ? "ln λ = " + sfmt(mnx) : (S.xaxis === "N" ? "N = " + mnx.toFixed(0) : "κ₀ = " + mnx.toFixed(1)))
+    + (d.refLabel ? "   ·   green band = you are beating the MLE" : ""), x0 + 300, 16);
+}
+
+/* ============================ readouts ============================ */
+
+function currentStats() {
+  if (S.mode === "ridge") {
+    const r = ridgeNow();
+    const refKey = "ref|" + S.rn + "|" + S.rnoise;
+    if (!sweepCache[refKey]) sweepCache[refKey] = ridgeRun(-8, S.rn, S.rnoise, 40);
+    const ref = sweepCache[refKey];
+    return { bias: null, bias2: r.bias2, vari: r.vari, mse: r.mse,
+             rbias: 0, rvar: ref.vari, rmse: ref.mse, refName: "no regularization" };
+  }
+  const b = biasOf(S.N, S.kappa, S.theta0), v = varOf(S.N, S.kappa, S.sigma);
+  const rv = S.sigma * S.sigma / S.N;
+  return { bias: b, bias2: b * b, vari: v, mse: v + b * b, rbias: 0, rvar: rv, rmse: rv, refName: "the MLE" };
+}
+
+function updateNumbers() {
+  const s = currentStats();
+  $("lbl-bias").innerHTML = S.mode === "ridge" ? "bias, averaged over x" : "bias = E[θ̂] − θ*";
+  $("v-bias").textContent = s.bias === null ? "—" : sfmt(s.bias);
+  $("v-bias2").textContent = fmt(s.bias2);
+  $("v-var").textContent = fmt(s.vari);
+  $("v-mse").textContent = fmt(s.mse);
+  $("v-mbias").textContent = "0.000";
+  $("v-mvar").textContent = fmt(s.rvar);
+  $("v-mmse").textContent = fmt(s.rmse);
+  const ratio = s.rmse > 0 ? s.mse / s.rmse : 1;
+  $("v-ratio").textContent = fmt(ratio, 2);
+
+  const barMax = Math.max(s.mse, s.rmse) * 1.02 || 1;
+  $("segvar").style.width = (100 * s.vari / barMax) + "%";
+  $("segbias").style.width = (100 * s.bias2 / barMax) + "%";
+  $("barmax").textContent = fmt(barMax, 3);
+
+  const pct = Math.round((1 - ratio) * 100);
+  $("verdict").textContent = Math.abs(ratio - 1) < 0.005
+    ? "Same MSE as " + s.refName + " — no trade being made."
+    : ratio < 1
+      ? "Biased, and " + pct + "% better than " + s.refName + ". The variance you bought back is worth more than the bias you paid."
+      : "Biased, and " + (-pct) + "% worse than " + s.refName + ". Too much shrinkage — the bias term has taken over.";
+}
+
+/* ============================ legend ============================ */
+
+const FOOTS = {
+  dist: [
+    ["--teal", "bar", "sampling distribution of θ̂"],
+    ["--muted", "dash", "the plain MLE, for comparison"],
+    ["--ink", "dash", "θ* = 1, the truth"],
+    ["--amber", "bar", "E[θ̂] and the bias gap"],
+    ["--dot", "dot", "one dataset's estimate"]
+  ],
+  dart: [
+    ["--teal", "dot", "one dataset's pair of estimates"],
+    ["--ink", "bar", "θ* — the bullseye"],
+    ["--amber", "bar", "centre of the cluster · bias arrow"],
+    ["--teal", "dash", "√V — the spread"]
+  ],
+  ridge: [
+    ["--good", "bar", "truth  sin(2πx)"],
+    ["--teal", "bar", "individual fits · shaded ±1 sd"],
+    ["--amber", "bar", "average fit over 100 datasets"]
+  ]
+};
+function renderCurveFoot(refLabel) {
+  const items = [
+    ["--teal", "bar", "variance"],
+    ["--amber", "bar", "bias\u00B2"],
+    ["--violet", "bar", "MSE = the two added"]
+  ];
+  if (refLabel) items.push(["--ink", "dash", refLabel]);
+  items.push(["--violet", "dot", "where you are \u00B7 \u25C7 the best setting"]);
+  $("curvefoot").innerHTML = items.map(([v, kind, label]) => {
+    const st = kind === "dash" ? `background:none;border-top:2px dashed var(${v});height:0` : `background:var(${v})`;
+    return `<span class="key"><span class="swatch${kind === "dot" ? " dot" : ""}" style="${st}"></span>${label}</span>`;
+  }).join("");
+}
+function renderFoot() {
+  $("plotfoot").innerHTML = FOOTS[S.mode].map(([v, kind, label]) => {
+    const st = kind === "dot" ? `background:var(${v})`
+      : kind === "dash" ? `background:none;border-top:2px dashed var(${v});height:0`
+      : `background:var(${v})`;
+    return `<span class="key"><span class="swatch${kind === "dot" ? " dot" : ""}" style="${st}"></span>${label}</span>`;
+  }).join("");
+}
+
+/* ============================ presets ============================ */
+
+const PRESETS = {
+  dist: [
+    ["plain MLE (κ₀ = 0)", { kappa: 0 }],
+    ["Murphy fig. 4.24  N=5, θ₀=0", { N: 5, theta0: 0, kappa: 2, sigma: 1 }],
+    ["κ₀ = 3  —  prior too strong", { kappa: 3, theta0: 0, N: 5 }],
+    ["prior is right (θ₀ = 1)", { theta0: 1 }],
+    ["large sample N = 40", { N: 40 }]
+  ],
+  ridge: [
+    ["ln λ = 5  —  over-smoothed", { lam: 5 }],
+    ["ln λ = 0", { lam: 0 }],
+    ["ln λ = −5  —  under-smoothed", { lam: -5 }]
+  ]
+};
+function renderPresets() {
+  const list = PRESETS[S.mode === "dart" ? "dist" : S.mode];
+  $("presets").innerHTML = list.map((p, i) => `<button data-preset="${i}">${p[0]}</button>`).join("");
+  $("presets").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    apply(list[+b.dataset.preset][1]);
+  }));
+}
+
+/* ============================ the derivations ============================ */
+
+const DERIVS = {
+  mse: {
+    title: "Mean squared error splits into exactly two pieces",
+    sub: "Murphy eq. 4.238 – 4.242  ·  θ̄ is shorthand for E[θ̂], the average estimate over all datasets",
+    steps: [
+      ["MSE  =  E[ (θ̂ − θ*)² ]", "4.238",
+        "<strong>What we actually care about.</strong> θ̂ changes every time nature hands us a different dataset D, so we ask for the <em>average</em> squared miss from the truth θ*. Everything that follows is algebra on this one quantity — no new assumptions get added."],
+      ["=  E[ ( (θ̂ − θ̄) + (θ̄ − θ*) )² ]", "4.238",
+        "<strong>The one trick in the whole derivation: add and subtract θ̄.</strong> Since −θ̄ + θ̄ = 0, nothing has changed. But the miss is now split into two meaningful halves: <em>how far this estimate is from my own average</em>, plus <em>how far my average is from the truth</em>. Those are variance and bias waiting to happen."],
+      ["=  E[ (θ̂−θ̄)² ]  +  2(θ̄−θ*) E[ θ̂−θ̄ ]  +  (θ̄−θ*)²", "4.239",
+        "<strong>Expand (a+b)² = a² + 2ab + b².</strong> The term (θ̄−θ*) contains no D — it is a fixed number — so it slides straight out of the expectation, and so does its square. Only the first factor of the cross term is still random."],
+      ["E[ θ̂ − θ̄ ]  =  E[θ̂] − θ̄  =  θ̄ − θ̄  =  0", "—",
+        "<strong>The cross term dies.</strong> This is the load-bearing step. Deviations of θ̂ from <em>its own mean</em> must average to zero — that is what “mean” means. Nothing about Gaussians, nothing about unbiasedness; it is true for every estimator. That is why the decomposition is exact and not an approximation."],
+      ["=  E[ (θ̂−θ̄)² ]  +  (θ̄−θ*)²", "4.240",
+        "<strong>Two terms left.</strong> Notice they measure completely different failures: the first never mentions θ*, the second never mentions any individual dataset. An estimator can be bad in either way, independently."],
+      ["=  V[θ̂]  +  bias²(θ̂)", "4.241",
+        "<strong>Read off the definitions.</strong> E[(θ̂−θ̄)²] <em>is</em> the variance (eq. 4.237, rearranged). And θ̄−θ* <em>is</em> the bias (eq. 4.232). No work here — just recognising old friends."],
+      ["MSE  =  variance  +  bias²", "4.242",
+        "<strong>Why this matters.</strong> The two costs are additive, and bias enters <em>squared</em>. So a small bias is very cheap: take a bias of 0.1 and you pay 0.01. If accepting that buys you a variance drop of 0.05, you come out ahead. Deliberately biased estimators — MAP, ridge, shrinkage, early stopping — all live in that gap."]
+    ]
+  },
+  var: {
+    title: "The MLE for a variance is quietly too small",
+    sub: "Murphy eq. 4.233 – 4.236  ·  the classic 1/N versus 1/(N−1)",
+    steps: [
+      ["bias(μ̂)  =  E[x̄] − μ", "4.232",
+        "<strong>Start with the mean, where there is no problem.</strong> Plug the sample mean into the definition of bias and see what comes out."],
+      ["E[x̄]  =  E[ (1/N) Σ xₙ ]  =  (1/N)(Nμ)  =  μ   ⇒  bias = 0", "4.233",
+        "<strong>Expectation is linear.</strong> Each of the N terms has expectation μ, so the sum has expectation Nμ, and the 1/N cancels it. The MLE for a Gaussian mean is <em>exactly</em> unbiased at every N — not just asymptotically."],
+      ["σ²ₘₗₑ  =  (1/N) Σ (xₙ − x̄)²", "—",
+        "<strong>Now the variance — and look carefully at what is inside the bracket.</strong> It is x̄, the estimated mean, not μ, the true one. Every deviation is measured from a centre that was itself fitted to this data, and x̄ sits closer to the points than μ does. The squared deviations therefore come out systematically too small."],
+      ["E[ σ²ₘₗₑ ]  =  ((N−1)/N) σ²", "4.234",
+        "<strong>Too small by a factor (N−1)/N.</strong> The intuition Murphy gives: you “used up” one data point to locate x̄, so only N−1 independent directions of wiggle are left. The extreme case proves it — with N = 1, x̄ = x₁ exactly, the single deviation is 0, and the estimate of σ² is 0 no matter how noisy the world really is."],
+      ["σ²ᵤₙᵇ  =  (1/(N−1)) Σ (xₙ−x̄)²  =  (N/(N−1)) σ²ₘₗₑ", "4.235",
+        "<strong>The fix is to divide by what is actually left.</strong> Same numerator, smaller denominator, so the estimate is scaled up by exactly the factor we were short."],
+      ["E[ σ²ᵤₙᵇ ]  =  (N/(N−1)) · ((N−1)/N) σ²  =  σ²", "4.236",
+        "<strong>Unbiased.</strong> And notice the correction factor N/(N−1) → 1 as N grows: this is a small-sample effect. It is also a clean demonstration that the MLE is not automatically unbiased — unbiasedness is a property you check, not one you assume."]
+    ]
+  },
+  map: {
+    title: "The shrinkage estimator, where the trade actually happens",
+    sub: "Murphy eq. 4.243 – 4.245  ·  this is the estimator the plots above are drawing",
+    steps: [
+      ["x̄ ~ N(θ*, σ²/N)   ⇒   bias = 0,  V = σ²/N", "4.243",
+        "<strong>The baseline.</strong> The MLE for a Gaussian mean is unbiased, and its sampling distribution has variance σ²/N. That σ²/N is the dashed line in the lower plot — the number a biased estimator has to beat."],
+      ["x̃  =  (N/(N+κ₀)) x̄  +  (κ₀/(N+κ₀)) θ₀  =  w x̄ + (1−w) θ₀", "4.244",
+        "<strong>The MAP estimate under a N(θ₀, σ²/κ₀) prior is a weighted average.</strong> w = N/(N+κ₀) is how much you trust the data. κ₀ = 0 gives w = 1 and you are back to the MLE; κ₀ → ∞ gives w = 0 and you ignore the data entirely. Everything interesting is in between."],
+      ["E[x̃]  =  wθ* + (1−w)θ₀   ⇒   bias  =  (1−w)(θ₀ − θ*)", "4.245",
+        "<strong>Bias is the pull toward your prior.</strong> Take expectations: the random part x̄ averages to θ*, the constant θ₀ stays put. Subtract θ* and you get the gap. Two ways to make the bias vanish: trust the data completely (w = 1), or have a prior mean that happens to be correct (θ₀ = θ*)."],
+      ["V[x̃]  =  w² σ²/N", "4.245",
+        "<strong>Shrinking always shrinks variance.</strong> Scaling a random variable by w scales its variance by w², and the constant (1−w)θ₀ contributes nothing because it does not vary with the data. Since w ≤ 1, this is always at most σ²/N — the MAP estimate is never noisier than the MLE."],
+      ["MSE(x̃)  =  w²σ²/N  +  (1−w)²(θ₀−θ*)²", "—",
+        "<strong>The tradeoff in one line.</strong> Turn κ₀ up: the first term falls like w², the second rises like (1−w)². Near w = 1 the variance term is falling fast while the bias term is still nearly flat — that is why a <em>little</em> regularization essentially always helps, and it is the shape of the dip in the plot above."],
+      ["κ₀ → ∞  ⇒  MSE → (θ₀−θ*)²      N → ∞  ⇒  w → 1", "—",
+        "<strong>The two limits.</strong> Over-regularize and you converge on a confident wrong answer — Murphy's κ₀ = 3 curve, which is <em>worse</em> than the MLE. Collect more data and w → 1 regardless of κ₀, so the prior is drowned out and every curve converges on the MLE. Regularization is insurance you need when data is scarce."]
+    ]
+  }
+};
+
+let dKey = "mse", dStep = 0;
+function renderDeriv() {
+  const D = DERIVS[dKey];
+  $("dtitle").textContent = D.title;
+  $("dsub").textContent = D.sub;
+  dStep = clamp(dStep, 0, D.steps.length - 1);
+  const html = D.steps.map(([eq, no, note], i) => {
+    const line = `<button class="step" data-i="${i}" aria-current="${i === dStep}">` +
+      `<span class="eqno">(${no})</span><span class="eq">${eq}</span></button>`;
+    return i === dStep ? line + `<div class="stepnote"><span class="why">why this line</span>${note}</div>` : line;
+  }).join("");
+  $("steps").innerHTML = html;
+  $("steps").querySelectorAll(".step").forEach(b => b.addEventListener("click", () => { dStep = +b.dataset.i; renderDeriv(); }));
+  $("dpos").textContent = `step ${dStep + 1} of ${D.steps.length}`;
+  $("dprev").disabled = dStep === 0;
+  $("dnext").disabled = dStep === D.steps.length - 1;
+  $("tabs").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.deriv === dKey)));
+}
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-deriv]"); if (!b) return;
+  dKey = b.dataset.deriv; dStep = 0; renderDeriv();
+});
+$("dprev").addEventListener("click", () => { dStep--; renderDeriv(); });
+$("dnext").addEventListener("click", () => { dStep++; renderDeriv(); });
+
+/* ============================ the quiz ============================ */
+
+const QUESTIONS = [
+  {
+    q: "In frequentist statistics, what is the random object that gives <span class='m'>θ̂</span> a sampling distribution?",
+    opts: ["The true parameter θ*, which we model as a random draw",
+           "The dataset D, drawn from nature's distribution p*(D)",
+           "The estimator θ̂(·) itself, which contains a random step",
+           "The MSE, which fluctuates as we compute it"],
+    a: 1,
+    why: "<strong>θ* is fixed and unknown; D is random.</strong> That is the whole frequentist stance. Run the same deterministic recipe on every dataset nature could have produced and you get a distribution of answers — p*(θ̂(D)). Bias and variance are just two summaries of that distribution: where it sits, and how wide it is."
+  },
+  {
+    q: "“Ignore everything except x₁ and report that” is an <em>unbiased</em> estimator of a Gaussian mean. Why is it still a bad one?",
+    opts: ["It is actually biased once N > 1",
+           "Its variance is σ² rather than σ²/N, so any single answer is far off",
+           "It violates the Cramér–Rao lower bound",
+           "Its bias grows with N"],
+    a: 1,
+    why: "<strong>Unbiased says nothing about any individual answer.</strong> E[x₁] = μ, so it is centred perfectly — but its spread never shrinks with more data, while the sample mean's spread falls like σ²/N. This is Murphy's argument for why §4.7.6.2 exists at all: you need both numbers.",
+    set: { mode: "dist", N: 1, kappa: 0, sigma: 1 }, setLabel: "show N = 1, κ₀ = 0", setNote: "one point, no shrinkage"
+  },
+  {
+    q: "Going from eq. 4.239 to 4.240, the cross term <span class='m'>2(θ̄−θ*)E[θ̂−θ̄]</span> vanishes. Why?",
+    opts: ["Because we assume the estimator is unbiased, so θ̄ = θ*",
+           "Because θ̂ and θ* are independent",
+           "Because E[θ̂−θ̄] = 0 by the definition of θ̄ = E[θ̂]",
+           "Because the data is Gaussian, so odd moments are zero"],
+    a: 2,
+    why: "<strong>No assumptions needed.</strong> Deviations from your own mean average to zero — that is what a mean is. This holds for every estimator, biased or not, Gaussian data or not, which is why MSE = variance + bias² is an <em>identity</em> rather than an approximation. If it required unbiasedness the whole section would be circular."
+  },
+  {
+    q: "For <span class='m'>σ²ₘₗₑ = (1/N)Σ(xₙ−x̄)²</span>, what is E[σ²ₘₗₑ]?",
+    opts: ["σ² — the MLE is unbiased here too",
+           "((N−1)/N)σ² — slightly too small",
+           "(N/(N−1))σ² — slightly too large",
+           "σ²/N"],
+    a: 1,
+    why: "<strong>Too small, by exactly (N−1)/N.</strong> The deviations are measured from x̄, which was fitted to the very same points, so it sits closer to them than the true μ does. With N = 1 the estimate is exactly 0 — the clearest possible symptom. Dividing by N−1 instead of N repairs it (eq. 4.235–4.236)."
+  },
+  {
+    q: "With N = 5, σ = 1, θ* = 1 and a prior mean θ₀ = 0, which prior strength gives the <em>lowest</em> MSE?",
+    opts: ["κ₀ = 0 (the MLE)", "κ₀ = 1", "κ₀ = 3", "κ₀ = 12"],
+    a: 1,
+    why: "<strong>κ₀ = 1 wins: MSE ≈ 0.167 against the MLE's 0.200.</strong> At κ₀ = 3 the bias term has already overtaken (MSE ≈ 0.219, <em>worse</em> than the MLE) — that is precisely Murphy's κ₀ = 3 curve in Figure 4.24(b). A mildly wrong prior, mildly applied, beats no prior at all.",
+    set: { mode: "dist", N: 5, sigma: 1, theta0: 0, kappa: 1, xaxis: "knob" }, setLabel: "set N=5, θ₀=0, κ₀=1", setNote: "then watch the dip"
+  },
+  {
+    q: "Suppose your prior mean happens to be exactly right: θ₀ = θ* = 1. What does raising κ₀ do?",
+    opts: ["Bias stays 0 while variance keeps falling, so MSE strictly improves",
+           "Bias grows but variance falls faster, so MSE improves up to a point",
+           "Nothing — κ₀ has no effect when the prior is correct",
+           "MSE gets worse because the estimator is now biased"],
+    a: 0,
+    why: "<strong>Bias = (1−w)(θ₀−θ*), and θ₀−θ* = 0 kills it at every κ₀.</strong> Variance w²σ²/N still falls. You get pure, free variance reduction. Of course this is exactly the situation you can never verify in practice — which is why κ₀ gets tuned by cross-validation rather than faith.",
+    set: { mode: "dist", theta0: 1, kappa: 6, N: 5, xaxis: "knob" }, setLabel: "set θ₀ = 1, κ₀ = 6", setNote: "the amber curve flattens to zero"
+  },
+  {
+    q: "In the ridge plot at <span class='m'>ln λ = 5</span> (heavy regularization), the twenty fitted curves look nearly identical to one another but their average is far from the green truth. That is…",
+    opts: ["high variance, low bias", "low variance, high bias", "high variance, high bias", "low variance, low bias"],
+    a: 1,
+    why: "<strong>Low variance, high bias.</strong> Variance is <em>spread between the curves</em>; bias is <em>where their average sits</em>. A strong prior toward w = 0 makes every dataset produce nearly the same flat fit — stable, and stably wrong. Switch to ln λ = −5 and the picture inverts: wild individual fits whose average tracks the truth beautifully.",
+    set: { mode: "ridge", lam: 5 }, setLabel: "show ln λ = 5", setNote: "Murphy fig. 4.25, top row"
+  },
+  {
+    q: "Holding κ₀ fixed, what happens to the MAP estimate as N → ∞?",
+    opts: ["It converges to the prior mean θ₀",
+           "It keeps its bias, since κ₀ never changes",
+           "w → 1, so bias → 0 and variance → 0: it converges to the MLE and to θ*",
+           "Its variance grows because more data means more noise"],
+    a: 2,
+    why: "<strong>w = N/(N+κ₀) → 1.</strong> A fixed prior is a fixed amount of pseudo-data, so it is drowned out by a growing real sample. Bias (1−w)(θ₀−θ*) → 0 and variance w²σ²/N → 0 together. Regularization is a small-sample instrument — look at how the curves converge on the dashed line.",
+    set: { mode: "dist", xaxis: "N", kappa: 2, theta0: 0 }, setLabel: "plot against N", setNote: "curves collapse onto σ²/N"
+  },
+  {
+    q: "The Cramér–Rao lower bound puts a floor under…",
+    opts: ["the MSE of any estimator",
+           "the variance of any unbiased estimator",
+           "the bias of the MLE",
+           "the MSE of any Bayesian estimator"],
+    a: 1,
+    why: "<strong>Unbiased estimators only — and that restriction is the escape hatch.</strong> The MLE attains the bound asymptotically, so among unbiased estimators it is optimal. But a biased estimator is not in the club, and §4.7.6 is exactly the observation that stepping outside the club can land you at a lower MSE than the bound allows."
+  },
+  {
+    q: "For classification under 0–1 loss (§4.7.6.6), the bias–variance decomposition…",
+    opts: ["works the same way — error rate = variance + bias²",
+           "still holds, but only for two-class problems",
+           "does not apply: bias and variance combine multiplicatively, and extra variance can even help",
+           "applies only when the classifier is unbiased"],
+    a: 2,
+    why: "<strong>It breaks.</strong> Under 0–1 loss the terms combine multiplicatively. If your estimate is on the correct side of the decision boundary, less variance means fewer mistakes; if it is on the <em>wrong</em> side, extra variance can scatter you back across the boundary and <em>reduce</em> the error rate. Murphy's advice: for classification, stop reasoning about bias and variance and estimate expected loss directly with cross-validation."
+  }
+];
+
+let qi = 0, answered = false, correct = 0, seen = 0, syncOn = true;
+function renderQ() {
+  const Q = QUESTIONS[qi];
+  $("qmeta").textContent = `Question ${qi + 1} of ${QUESTIONS.length}`;
+  $("qtext").innerHTML = Q.q;
+  $("score").textContent = `${correct} / ${seen}`;
+  const sc = $("scenario");
+  if (Q.set) {
+    sc.hidden = false;
+    $("applyBtn").textContent = Q.setLabel || "set up this scenario";
+    $("setup").textContent = Q.setNote || "";
+  } else sc.hidden = true;
+  $("opts").innerHTML = Q.opts.map((o, i) =>
+    `<button class="opt" data-i="${i}"><span class="mark">${"ABCD"[i]}</span><span>${o}</span></button>`).join("");
+  $("opts").querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => pick(+b.dataset.i)));
+  $("explain").innerHTML = "";
+  $("hintline").textContent = "pick an answer";
+  $("next").hidden = true;
+  $("restart").hidden = true;
+  answered = false;
+}
+function pick(i) {
+  if (answered) return;
+  answered = true; seen++;
+  const Q = QUESTIONS[qi];
+  if (i === Q.a) correct++;
+  $("opts").querySelectorAll(".opt").forEach(b => {
+    const k = +b.dataset.i;
+    b.disabled = true;
+    if (k === Q.a) b.classList.add("correct");
+    else if (k === i) b.classList.add("wrong");
+  });
+  $("explain").innerHTML = `<div class="explain">${Q.why}</div>`;
+  $("score").textContent = `${correct} / ${seen}`;
+  $("hintline").textContent = i === Q.a ? "correct" : "not quite — read on";
+  if (syncOn && Q.set) apply(Q.set);
+  if (qi < QUESTIONS.length - 1) $("next").hidden = false;
+  else { $("hintline").textContent = `finished · ${correct} of ${QUESTIONS.length}`; $("restart").hidden = false; }
+}
+$("next").addEventListener("click", () => { qi++; renderQ(); });
+$("restart").addEventListener("click", () => { qi = 0; correct = 0; seen = 0; renderQ(); });
+$("applyBtn").addEventListener("click", () => apply(QUESTIONS[qi].set));
+$("sync").addEventListener("click", () => { syncOn = !syncOn; $("sync").setAttribute("aria-pressed", String(syncOn)); });
+
+/* ============================ wiring ============================ */
+
+const SLIDERS = {
+  theta0: { el: "theta0", out: "theta0v", f: sfmt },
+  kappa:  { el: "kappa",  out: "kappav",  f: v => v.toFixed(2) },
+  N:      { el: "N",      out: "Nv",      f: v => v.toFixed(0) },
+  sigma:  { el: "sigma",  out: "sigmav",  f: v => v.toFixed(2) },
+  trials: { el: "trials", out: "trialsv", f: v => v.toFixed(0) },
+  lam:    { el: "lam",    out: "lamv",    f: v => (v < 0 ? "−" : "") + Math.abs(v).toFixed(1) },
+  rn:     { el: "rn",     out: "rnv",     f: v => v.toFixed(0) },
+  rnoise: { el: "rnoise", out: "rnoisev", f: v => v.toFixed(2) }
+};
+for (const [key, cfg] of Object.entries(SLIDERS)) {
+  $(cfg.el).addEventListener("input", e => { S[key] = +e.target.value; syncInputs(); render(); });
+}
+function syncInputs() {
+  for (const [key, cfg] of Object.entries(SLIDERS)) {
+    $(cfg.el).value = S[key];
+    $(cfg.out).textContent = cfg.f(S[key]);
+  }
+  document.querySelectorAll(".ctl[data-for]").forEach(c => { c.hidden = !c.dataset.for.split(" ").includes(S.mode); });
+  $("modes").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)));
+  $("xaxis").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.x === S.xaxis)));
+  $("xaxis").querySelector('[data-x="knob"]').textContent =
+    S.mode === "ridge" ? "vs. ln λ" : "vs. κ₀ (prior strength)";
+}
+
+function apply(obj, scroll) {
+  if (!obj) return;
+  const modeChanged = obj.mode && obj.mode !== S.mode;
+  Object.assign(S, obj);
+  if (modeChanged) renderPresets();
+  syncInputs(); renderFoot(); render();
+  if (scroll) plot.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+$("modes").addEventListener("click", e => {
+  const b = e.target.closest("button[data-mode]"); if (!b) return;
+  apply({ mode: b.dataset.mode });
+});
+$("xaxis").addEventListener("click", e => {
+  const b = e.target.closest("button[data-x]"); if (!b) return;
+  apply({ xaxis: b.dataset.x });
+});
+
+/* the inline "try this" links in the prose */
+let sweepTimer = null;
+document.addEventListener("click", e => {
+  const b = e.target.closest(".try[data-do]"); if (!b) return;
+  const what = b.dataset.do;
+  if (sweepTimer) { clearInterval(sweepTimer); sweepTimer = null; }
+  if (what === "onepoint") apply({ mode: "dist", N: 1, kappa: 0, sigma: 1 }, true);
+  else if (what === "rightprior") apply({ mode: "dist", theta0: 1 }, true);
+  else if (what === "overreg") apply({ mode: "ridge", lam: 5 }, true);
+  else if (what === "underreg") apply({ mode: "ridge", lam: -5 }, true);
+  else if (what === "best") {
+    const d = curveData();
+    let mi = 0; for (let i = 1; i < d.ms.length; i++) if (d.ms[i] < d.ms[mi]) mi = i;
+    const x = d.xs[mi];
+    if (S.mode === "ridge") apply(S.xaxis === "knob" ? { lam: x } : { rn: Math.round(x) }, true);
+    else apply(S.xaxis === "knob" ? { kappa: +x.toFixed(1) } : { N: Math.round(x) }, true);
+  } else if (what === "sweep") {
+    apply({ mode: "dist", kappa: 0, theta0: 0, N: 5, sigma: 1 }, true);
+    let k = 0;
+    sweepTimer = setInterval(() => {
+      k += 0.16;
+      if (k > 8) { clearInterval(sweepTimer); sweepTimer = null; return; }
+      S.kappa = +k.toFixed(2); syncInputs(); render();
+    }, 34);
+  }
+});
+
+/* ============================ render ============================ */
+
+function render() {
+  if (S.mode === "dist") drawDist();
+  else if (S.mode === "dart") drawDart();
+  else drawRidge();
+  drawCurve();
+  updateNumbers();
+}
+
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+(mq.addEventListener ? mq.addEventListener.bind(mq, "change") : mq.addListener.bind(mq))(() => render());
+
+renderPresets();
+renderFoot();
+syncInputs();
+renderDeriv();
+renderQ();
+render();
+
+})();
+</script>
+</html>
